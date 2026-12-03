@@ -128,9 +128,11 @@ export default function Admin() {
               {[7, 14, 30, 90].map((period) => <option key={period} value={period}>Last {period} days</option>)}
             </select>
           </label>
-          <a className="btn btn-ghost" href={DJANGO_ADMIN_URL} target="_blank" rel="noopener noreferrer">
-            Open Django admin
-          </a>
+          {DJANGO_ADMIN_URL && (
+            <a className="btn btn-ghost" href={DJANGO_ADMIN_URL} target="_blank" rel="noopener noreferrer">
+              Open Django admin
+            </a>
+          )}
         </div>
       </div>
 

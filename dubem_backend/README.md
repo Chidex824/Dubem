@@ -31,6 +31,8 @@ Copy `frontend-swap/jobs.js` over `src/api/jobs.js` and set `VITE_API_URL=http:/
 ## Admin and email verification
 Open the React admin dashboard on the frontend at `http://localhost:5173/admin` (or `http://127.0.0.1:5173/admin`). It uses the authenticated `/api/admin/` endpoints; Django remains the source of truth. The separate Django admin site is at `http://localhost:8000/admin/`. Set `VITE_API_URL` to the backend origin and, if needed, `VITE_DJANGO_ADMIN_URL` to its admin URL. For production, the frontend host must serve its SPA entry point for client-side routes such as `/admin`.
 
+For the Vercel frontend, set `VITE_API_URL` to the public HTTPS origin of the deployed Django backend (do not include `/api`) and redeploy. In Django production settings, set both `FRONTEND_URL` and `CORS_ORIGINS` to `https://dubem-iota.vercel.app`. Never use `localhost` as the production API URL.
+
 Create admin users with `python manage.py createsuperuser`; public signup only creates seeker or organization accounts. Those admin accounts can sign in to the React dashboard with the same credentials.
 
 New seeker and organization accounts are signed in immediately, but their email remains unverified until they use the verification link. Verification emails continue to be sent, and verification-gated actions stay protected. Without SMTP credentials, the link is printed in the Django terminal; configure Postmark when your sender domain is ready.

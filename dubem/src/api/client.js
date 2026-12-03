@@ -1,6 +1,17 @@
-const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
-export const DJANGO_ADMIN_URL = import.meta.env.VITE_DJANGO_ADMIN_URL || `${API}/admin/`;
+const configuredApi = import.meta.env.VITE_API_URL?.trim();
+const API = configuredApi
+  ? configuredApi.replace(/\/+$/, "")
+  : import.meta.env.DEV ? "http://localhost:8000" : "";
+export const DJANGO_ADMIN_URL = import.meta.env.VITE_DJANGO_ADMIN_URL?.trim()
+  || (API ? `${API}/admin/` : "");
 const TOKEN_KEY = "dubem_token";
+
+function apiBase() {
+  if (!API) {
+    throw new Error("Backend URL is not configured. Set VITE_API_URL in Vercel to your public Django backend URL, then redeploy.");
+  }
+  return API;
+}
 
 export const getToken = () => { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } };
 export const setToken = (t) => { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ } };
@@ -15,11 +26,12 @@ function messageOf(data, status) {
 }
 
 async function request(path, { method = "GET", body, auth = true } = {}) {
+  const base = apiBase();
   const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
   const headers = isFormData ? {} : { "Content-Type": "application/json" };
   const token = getToken();
   if (auth && token) headers.Authorization = `Token ${token}`;
-  const res = await fetch(`${API}/api${path}`, {
+  const res = await fetch(`${base}/api${path}`, {
     method,
     headers,
     body: body ? (isFormData ? body : JSON.stringify(body)) : undefined,
@@ -76,9 +88,10 @@ export const updateApplicationStatus = (id, status) =>
   request(`/applications/${id}/`, { method: "PATCH", body: { status } });
 
 export async function downloadApplicationFile(id, kind) {
+  const base = apiBase();
   const token = getToken();
   const headers = token ? { Authorization: `Token ${token}` } : {};
-  const res = await fetch(`${API}/api/applications/${id}/files/${kind}/`, { headers });
+  const res = await fetch(`${base}/api/applications/${id}/files/${kind}/`, { headers });
   if (!res.ok) {
     let data = null;
     try { data = await res.json(); } catch { /* empty or non-JSON response */ }
