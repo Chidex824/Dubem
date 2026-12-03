@@ -1,16 +1,49 @@
+import { Link } from "react-router-dom";
+
 export default function Footer() {
   return (
-    <footer className="foot">
-      <span>Dubem.com. Never pay to get a job.</span>
-      <span>
-        <ul>
-          <li><a href="/about">About</a></li>
-          <li><a href="/privacy">Privacy</a></li>
-          <li><a href="/terms">Terms</a></li>
-          <li><a href="/contact">Contact</a></li>
-        </ul>
-      </span>
-      <span>Copyright &copy; 2026 Dubem.com</span>
+    <footer className="site-footer">
+      <div className="footer-main">
+        <div className="footer-brand">
+          <Link className="logo" to="/"><i>D</i>Dubem</Link>
+          <p>Find verified opportunities and build the skills to move your career forward.</p>
+          <strong>Never pay to get a job.</strong>
+        </div>
+
+        <nav className="footer-links" aria-label="Footer">
+          <div className="footer-column">
+            <h2>Explore</h2>
+            <ul>
+              <li><Link to="/opportunities">All opportunities</Link></li>
+              <li><Link to="/jobs">Jobs</Link></li>
+              <li><Link to="/internships">Internships</Link></li>
+              <li><Link to="/courses">Courses &amp; skills</Link></li>
+            </ul>
+          </div>
+          <div className="footer-column">
+            <h2>For organizations</h2>
+            <ul>
+              <li><Link to="/for-organizations">How it works</Link></li>
+              <li><Link to="/post">Post an opportunity</Link></li>
+            </ul>
+          </div>
+          <div className="footer-column">
+            <h2>Dubem</h2>
+            <ul>
+              <li><Link to="/about">About</Link></li>
+              <li><Link to="/contact">Contact</Link></li>
+            </ul>
+          </div>
+        </nav>
+      </div>
+
+      <div className="footer-bottom">
+        <span>&copy; {new Date().getFullYear()} Dubem.com</span>
+        <nav aria-label="Legal">
+          <Link to="/privacy">Privacy</Link>
+          <Link to="/terms">Terms</Link>
+        </nav>
+      </div>
     </footer>
   );
 }

@@ -94,13 +94,22 @@ export default function Home() {
         </div>
       </div>
 
+      <section className="learning-cta">
+        <div>
+          <p className="learning-eyebrow">Career learning</p>
+          <h3>Build skills employers value</h3>
+          <p>Explore trusted courses and learning paths for business, technology, and the workplace.</p>
+        </div>
+        <Link className="btn btn-primary" to="/courses">Explore courses</Link>
+      </section>
+
       <div className="follow">
         <div>
           <h3>Get new listings where you already are</h3>
           <p>Follow Dubem on WhatsApp or Telegram, or create an account to get alerts for the searches you care about.</p>
         </div>
         <div className="acts">
-          <a className="btn btn-primary" href="#">WhatsApp channel</a>
+          <a className="btn btn-primary" href="">WhatsApp channel</a>
           <a className="btn btn-ghost" href="#">Telegram</a>
           <Link className="btn btn-ghost" to="/signup"><Icon name="bell" small />Create alerts</Link>
         </div>

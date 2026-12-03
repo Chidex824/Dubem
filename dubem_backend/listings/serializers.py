@@ -60,6 +60,8 @@ class ListingWriteSerializer(serializers.ModelSerializer):
 
     def validate_applyUrl(self, v):
         v = v.strip()
+        if not v:
+            return v
         if not v.lower().startswith(HTTPS_OR_MAILTO):
             raise serializers.ValidationError("Use a link starting with https:// or an email as mailto:you@org.com")
         return v
