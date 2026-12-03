@@ -2,11 +2,13 @@ import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import Field from "../components/Field.jsx";
 import { signup as signupRequest } from "../api/client.js";
+import { useAuth } from "../auth/AuthContext.jsx";
 
 export default function Signup() {
   const [params] = useSearchParams();
   const status = params.get("status");
   const navigate = useNavigate();
+  const { signIn } = useAuth();
 
   const [hiring, setHiring] = useState(false);
   const [form, setForm] = useState({ name: "", site: "", email: "", password: "", agree: false });
@@ -37,8 +39,9 @@ export default function Signup() {
         payload.website = form.site.trim();
       }
 
-      await signupRequest(payload);
-      navigate("/verify-email?status=sent");
+      const result = await signupRequest(payload);
+      signIn(result.user, result.token);
+      navigate(result.user.role === "org" ? "/post" : "/account", { replace: true });
     } catch (err) {
       setError(err.message || "Could not create your account.");
     } finally {

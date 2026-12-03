@@ -1,20 +1,24 @@
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import Icon from "../components/Icon.jsx";
+import EmailVerificationNotice from "../components/EmailVerificationNotice.jsx";
+import { useAuth } from "../auth/AuthContext.jsx";
 
 export default function VerifyEmail() {
   const [params] = useSearchParams();
+  const { user } = useAuth();
   const status = params.get("status");               // ?status=verified or ?status=expired
+  const continueTo = user?.role === "org" ? "/post" : user?.role === "seeker" ? "/account" : "/login";
 
   return (
     <section className="panel pad">
       <div className="two">
         <div className="card">
           <div className="mailmark"><Icon name="mail" /></div>
-          <h2 style={{ marginTop: 14 }}>Check your email</h2>
+          <h2 style={{ marginTop: 14 }}>{status === "verified" ? "Email verified" : status === "expired" ? "Verification link expired" : "Check your email"}</h2>
           <p style={{ marginTop: 6 }}>
-            {status === "verified" && <>Your email has been verified. You can now save jobs and create alerts.</>}
+            {status === "verified" && <>Your email is verified. You can now apply, save jobs, create alerts, or post opportunities.</>}
             {status === "expired" && <>This link has expired. Request a new verification email to continue.</>}
-            {!status && <>We sent a verification link to your email. It expires in 48 hours.</>}
+            {!status && <>A verification link was sent to your email. It expires in 48 hours. You can sign in while you wait.</>}
           </p>
 
           <div className="states">
@@ -28,9 +32,15 @@ export default function VerifyEmail() {
             )}
           </div>
 
-          <p className="note" style={{ marginTop: 12 }}>
-            Until your email is verified you can browse and apply, but you cannot save jobs, create alerts or post.
-          </p>
+          {status !== "verified" && <div style={{ marginTop: 14 }}><EmailVerificationNotice /></div>}
+          {status !== "verified" && (
+            <p className="note" style={{ marginTop: 12 }}>
+              Email verification is still required before you can apply, save jobs, create alerts, or post.
+            </p>
+          )}
+          <Link className="btn btn-primary" style={{ marginTop: 14 }} to={continueTo}>
+            {user ? "Continue to Dubem" : "Sign in"}
+          </Link>
         </div>
       </div>
     </section>

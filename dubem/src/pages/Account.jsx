@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Icon from "../components/Icon.jsx";
+import EmailVerificationNotice from "../components/EmailVerificationNotice.jsx";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { applications as fetchApplications } from "../api/client.js";
 
@@ -68,9 +69,9 @@ export default function Account() {
         <div className="acct-main">
           <div>
             <h2>Hello, {firstName}</h2>
-            <div className="banner banner-ok" style={{ marginTop: 10, display: "inline-flex" }}>
-              <Icon name="shield" />Email verified
-            </div>
+            {user?.emailVerified
+              ? <div className="banner banner-ok" style={{ marginTop: 10, display: "inline-flex" }}><Icon name="shield" />Email verified</div>
+              : <EmailVerificationNotice />}
           </div>
 
           <section aria-labelledby="my-applications-heading">

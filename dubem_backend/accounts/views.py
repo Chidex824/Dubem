@@ -52,7 +52,7 @@ class SignupView(APIView):
 
 
 class VerifyView(APIView):
-    """GET is the link in the email: verify, then send the browser to the React signup page."""
+    """GET is the link in the email: verify, then send the browser to the React verification page."""
     permission_classes = [AllowAny]
 
     def _verify(self, token):
@@ -67,7 +67,7 @@ class VerifyView(APIView):
 
     def get(self, request):
         ok = self._verify(request.query_params.get("token"))
-        return HttpResponseRedirect(f"{settings.FRONTEND_URL}/signup?status={'verified' if ok else 'expired'}")
+        return HttpResponseRedirect(f"{settings.FRONTEND_URL}/verify-email?status={'verified' if ok else 'expired'}")
 
     def post(self, request):
         user = self._verify(request.data.get("token"))

@@ -61,7 +61,7 @@ class AuthTests(Base):
         self.assertEqual(len(mail.outbox), 1)
         resp = self.client.get(link_in_mail())
         self.assertEqual(resp.status_code, 302)
-        self.assertIn("status=verified", resp["Location"])
+        self.assertIn("/verify-email?status=verified", resp["Location"])
         self.assertTrue(User.objects.get(email="ada@example.com").email_verified)
 
     def test_bad_verification_token_goes_to_expired(self):
@@ -98,11 +98,22 @@ class AuthTests(Base):
         with self.captureOnCommitCallbacks(execute=True):
             r = self.client.post("/api/auth/login/", {"email": "ADA@example.com", "password": "correct-horse-battery"}, format="json")
         self.assertEqual(r.status_code, 200)
+        self.assertFalse(r.data["user"]["emailVerified"])
         self.assertEqual(mail.outbox[-1].subject, "New sign-in to your Dubem account")
         self.auth(r.data["token"])
         self.assertEqual(self.client.get("/api/auth/me/").data["email"], "ada@example.com")
         self.assertEqual(self.client.post("/api/auth/logout/").status_code, 204)
         self.assertEqual(self.client.get("/api/auth/me/").status_code, 401)
+
+    def test_admin_can_sign_in_to_react_dashboard(self):
+        User.objects.create_superuser("admin@example.com", "correct-horse-battery", name="Dubem Admin")
+        response = self.client.post(
+            "/api/auth/login/",
+            {"email": "admin@example.com", "password": "correct-horse-battery"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["user"]["role"], "admin")
 
     def test_wrong_password(self):
         self.signup()
