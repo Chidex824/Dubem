@@ -1,18 +1,25 @@
 from datetime import timedelta
+from pathlib import Path
 
+from django.db import IntegrityError, transaction
 from django.db.models import Q
-from django.http import Http404
+from django.http import FileResponse, Http404
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import generics, status
 from rest_framework.pagination import PageNumberPagination
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from accounts.models import User
+
 from .distribution import distribute
-from .models import Listing, Organization, PostingType, Report, SavedJob
-from .serializers import (ListingSerializer, ListingWriteSerializer, OrgSerializer, OwnerListingSerializer,
-                          ReportSerializer)
+from .emails import send_application_received, send_application_status_update, send_listing_approved, send_listing_submitted
+from .models import Application, Listing, Organization, PostingType, Report, SavedJob
+from .serializers import (ApplicationCreateSerializer, ApplicationSerializer, ListingSerializer,
+                          ListingWriteSerializer, OrgSerializer, OwnerListingSerializer, ReportSerializer)
 
 
 class BigPage(PageNumberPagination):
@@ -93,6 +100,7 @@ class JobList(generics.ListCreateAPIView):
         listing = Listing(organization=org, **s.validated_data)
         listing.flags = listing.compute_flags()
         listing.save()
+        transaction.on_commit(lambda: send_listing_submitted(listing), robust=True)
         return Response(OwnerListingSerializer(listing).data, status=201)
 
 
@@ -135,6 +143,128 @@ class MyListings(generics.ListAPIView):
 
     def get_queryset(self):
         return self.request.user.organization.listings.select_related("organization__owner", "posting_type")
+
+
+class IsVerifiedSeeker(BasePermission):
+    message = "A verified seeker account is required to apply."
+
+    def has_permission(self, request, view):
+        user = request.user
+        return bool(
+            user.is_authenticated
+            and user.email_verified
+            and user.account_type == User.SEEKER
+            and not user.is_staff
+        )
+
+
+class ApplyToJob(APIView):
+    permission_classes = [IsVerifiedSeeker]
+    parser_classes = [MultiPartParser, FormParser]
+    throttle_scope = "post"
+
+    def post(self, request, slug):
+        try:
+            listing = Listing.objects.select_related("organization__owner").get(
+                slug=slug, status=Listing.APPROVED,
+            )
+        except Listing.DoesNotExist:
+            raise Http404
+        if not listing.is_open or listing.application_method != Listing.IN_APP:
+            return Response({"detail": "This listing is not accepting applications through Dubem."}, status=400)
+        if Application.objects.filter(listing=listing, applicant=request.user).exists():
+            return Response({"detail": "You have already applied to this listing."}, status=409)
+
+        serializer = ApplicationCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            with transaction.atomic():
+                application = Application.objects.create(
+                    listing=listing,
+                    applicant=request.user,
+                    **serializer.validated_data,
+                )
+        except IntegrityError:
+            return Response({"detail": "You have already applied to this listing."}, status=409)
+
+        transaction.on_commit(lambda: send_application_received(application), robust=True)
+        return Response(ApplicationSerializer(application).data, status=status.HTTP_201_CREATED)
+
+
+class ApplicationList(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        applications = Application.objects.select_related(
+            "listing__organization", "applicant",
+        )
+        if request.user.is_staff:
+            pass
+        elif hasattr(request.user, "organization"):
+            applications = applications.filter(listing__organization=request.user.organization)
+        else:
+            applications = applications.filter(applicant=request.user)
+        return Response(ApplicationSerializer(applications, many=True).data)
+
+
+class ApplicationDetail(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def patch(self, request, pk):
+        application = self._get_for_owner(request, pk)
+        if set(request.data.keys()) != {"status"}:
+            return Response({"detail": "Only the application status can be updated."}, status=400)
+
+        new_status = request.data.get("status")
+        allowed_statuses = {
+            Application.UNDER_REVIEW,
+            Application.SHORTLISTED,
+            Application.REJECTED,
+            Application.HIRED,
+        }
+        if new_status not in allowed_statuses:
+            return Response({"status": "Choose a valid application status."}, status=400)
+
+        if application.status != new_status:
+            application.status = new_status
+            application.save(update_fields=["status", "updated_at"])
+            transaction.on_commit(lambda: send_application_status_update(application), robust=True)
+        return Response(ApplicationSerializer(application).data)
+
+    @staticmethod
+    def _get_for_owner(request, pk):
+        application = get_object_or_404(
+            Application.objects.select_related("listing__organization", "applicant"),
+            pk=pk,
+        )
+        if not request.user.is_staff and application.listing.organization.owner_id != request.user.pk:
+            raise Http404
+        return application
+
+
+class ApplicationDocument(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk, kind):
+        application = get_object_or_404(
+            Application.objects.select_related("listing__organization", "applicant"),
+            pk=pk,
+        )
+        is_owner = application.listing.organization.owner_id == request.user.pk
+        if not request.user.is_staff and not is_owner and application.applicant_id != request.user.pk:
+            raise Http404
+
+        document = {"cv": application.cv_file, "cover-note": application.cover_note_file}.get(kind)
+        if document is None or not document:
+            raise Http404
+        response = FileResponse(
+            document.open("rb"),
+            as_attachment=True,
+            filename=Path(document.name).name,
+        )
+        response["X-Content-Type-Options"] = "nosniff"
+        response["Cache-Control"] = "private, no-store"
+        return response
 
 
 class CloseListing(APIView):
@@ -240,6 +370,7 @@ class AdminApprove(APIView):
         listing.save()
         if not was_live:
             distribute(listing)  # swallows its own errors: the listing is already live
+            transaction.on_commit(lambda: send_listing_approved(listing), robust=True)
         return Response(OwnerListingSerializer(listing).data)
 
 

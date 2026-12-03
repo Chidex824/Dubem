@@ -20,6 +20,8 @@ export const MENUS = {
   },
   admin: {
     badge: ["info", "Admin"],
-    items: [],
+    items: [
+      ["/admin", "shield", "Analytics and moderation"],
+    ],
   },
 };

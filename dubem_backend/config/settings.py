@@ -14,6 +14,7 @@ def env_bool(name, default=False):
 DEBUG = env_bool("DEBUG", True)
 SECRET_KEY = env("SECRET_KEY", "dev-only-insecure-key-change-me")
 if not DEBUG and SECRET_KEY.startswith("dev-only"):
+    
     raise RuntimeError("Set SECRET_KEY when DEBUG is off")
 ALLOWED_HOSTS = [h for h in env("ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",") if h]
 
@@ -21,7 +22,7 @@ ALLOWED_HOSTS = [h for h in env("ALLOWED_HOSTS", "localhost,127.0.0.1,testserver
 FRONTEND_URL = env("FRONTEND_URL", "http://localhost:5173").rstrip("/")
 CORS_ALLOWED_ORIGINS = [o for o in env("CORS_ORIGINS", FRONTEND_URL).split(",") if o]
 CSRF_TRUSTED_ORIGINS = CORS_ALLOWED_ORIGINS
-
+CORS_ALLOW_ALL_ORIGINS = env_bool("CORS_ALLOW_ALL_ORIGINS", False)
 INSTALLED_APPS = [
     "django.contrib.admin", "django.contrib.auth", "django.contrib.contenttypes",
     "django.contrib.sessions", "django.contrib.messages", "django.contrib.staticfiles",
@@ -82,8 +83,20 @@ REST_FRAMEWORK = {
     },
 }
 
-# Email. Console in dev; set EMAIL_HOST etc. (any transactional provider) in production.
-if env("EMAIL_HOST"):
+# Postmark SMTP uses either an SMTP Token pair or the Server API Token for both fields.
+POSTMARK_SMTP_USERNAME = env("POSTMARK_SMTP_USERNAME", "")
+POSTMARK_SMTP_PASSWORD = env("POSTMARK_SMTP_PASSWORD", "")
+if bool(POSTMARK_SMTP_USERNAME) != bool(POSTMARK_SMTP_PASSWORD):
+    raise RuntimeError("Set both POSTMARK_SMTP_USERNAME and POSTMARK_SMTP_PASSWORD")
+
+if POSTMARK_SMTP_USERNAME:
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+    EMAIL_HOST = "smtp.postmarkapp.com"
+    EMAIL_PORT = 587
+    EMAIL_HOST_USER = POSTMARK_SMTP_USERNAME
+    EMAIL_HOST_PASSWORD = POSTMARK_SMTP_PASSWORD
+    EMAIL_USE_TLS = True
+elif env("EMAIL_HOST"):
     EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
     EMAIL_HOST = env("EMAIL_HOST")
     EMAIL_PORT = int(env("EMAIL_PORT", "587"))
@@ -93,6 +106,8 @@ if env("EMAIL_HOST"):
 else:
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "Dubem <no-reply@dubem.com>")
+APPLICATION_MAX_FILE_SIZE = 5 * 1024 * 1024
+MEDIA_ROOT = Path(env("MEDIA_ROOT", str(BASE_DIR / "media")))
 
 # Token lifetimes (seconds)
 VERIFY_TOKEN_MAX_AGE = 60 * 60 * 24 * 2

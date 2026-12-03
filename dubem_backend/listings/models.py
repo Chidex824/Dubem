@@ -1,8 +1,13 @@
 import re
 import secrets
+import uuid
+from pathlib import Path
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 from django.utils import timezone
 from django.utils.text import slugify
 
@@ -35,12 +40,37 @@ class PostingType(models.Model):
 # Phrases that send a listing to the top of the admin's attention (shown as checks in the queue).
 FEE_RE = re.compile(r"(registration|application|processing|training)\s+fee|pay\s+(a|to|us)|send\s+money|deposit|western union|bitcoin|gift card", re.I)
 PERSONAL_MAIL = ("gmail.com", "yahoo.com", "hotmail.com", "outlook.com", "icloud.com", "proton.me")
+APPLICATION_FILE_EXTENSIONS = {".pdf", ".doc", ".docx"}
+
+
+def validate_application_file(upload):
+    extension = Path(upload.name).suffix.lower()
+    if extension not in APPLICATION_FILE_EXTENSIONS:
+        raise ValidationError("Upload a PDF, DOC, or DOCX file.")
+    if upload.size > settings.APPLICATION_MAX_FILE_SIZE:
+        raise ValidationError("Each application file must be 5 MB or smaller.")
+    signature = upload.read(8)
+    upload.seek(0)
+    valid_signatures = {
+        ".pdf": signature.startswith(b"%PDF-"),
+        ".doc": signature.startswith(bytes.fromhex("D0CF11E0A1B11AE1")),
+        ".docx": signature.startswith(b"PK\x03\x04"),
+    }
+    if not valid_signatures[extension]:
+        raise ValidationError("The uploaded file does not match its file type.")
+
+
+def application_upload_path(instance, filename):
+    extension = Path(filename).suffix.lower()
+    return f"applications/{uuid.uuid4().hex}{extension}"
 
 
 class Listing(models.Model):
     PENDING, APPROVED, REJECTED, CLOSED = "pending", "approved", "rejected", "closed"
     STATUSES = [(PENDING, "Pending"), (APPROVED, "Approved"), (REJECTED, "Rejected"), (CLOSED, "Closed")]
     MODES = [("remote", "Remote"), ("hybrid", "Hybrid"), ("onsite", "Onsite")]
+    EXTERNAL, IN_APP = "external", "in_app"
+    APPLICATION_METHODS = [(EXTERNAL, "External link"), (IN_APP, "Apply on Dubem")]
 
     organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name="listings")
     posting_type = models.ForeignKey(PostingType, on_delete=models.PROTECT, related_name="listings")
@@ -55,7 +85,8 @@ class Listing(models.Model):
     responsibilities = models.JSONField(default=list, blank=True)
     requirements = models.JSONField(default=list, blank=True)
     details = models.JSONField(default=dict, blank=True)
-    apply_url = models.CharField(max_length=300)  # https link or mailto:
+    application_method = models.CharField(max_length=10, choices=APPLICATION_METHODS, default=EXTERNAL)
+    apply_url = models.CharField(max_length=300, blank=True)  # https link or mailto:
     closes_at = models.DateField(null=True, blank=True)
     share_whatsapp = models.BooleanField(default=True)
 
@@ -91,6 +122,48 @@ class Listing(models.Model):
             base = slugify(f"{self.title}-{self.organization.name}")[:100]
             self.slug = f"{base}-{secrets.token_hex(2)}"
         super().save(*args, **kwargs)
+
+
+class Application(models.Model):
+    SUBMITTED = "submitted"
+    UNDER_REVIEW = "under_review"
+    SHORTLISTED = "shortlisted"
+    REJECTED = "rejected"
+    HIRED = "hired"
+    STATUSES = [
+        (SUBMITTED, "Submitted"),
+        (UNDER_REVIEW, "Under review"),
+        (SHORTLISTED, "Shortlisted"),
+        (REJECTED, "Not selected"),
+        (HIRED, "Hired"),
+    ]
+
+    listing = models.ForeignKey(Listing, on_delete=models.CASCADE, related_name="applications")
+    applicant = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="applications")
+    cover_note = models.TextField(blank=True, max_length=5000)
+    cv_file = models.FileField(upload_to=application_upload_path, validators=[validate_application_file])
+    cover_note_file = models.FileField(
+        upload_to=application_upload_path, blank=True, validators=[validate_application_file],
+    )
+    status = models.CharField(max_length=20, choices=STATUSES, default=SUBMITTED)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["listing", "applicant"], name="unique_listing_applicant"),
+        ]
+
+    def __str__(self):
+        return f"{self.applicant.email} — {self.listing.title}"
+
+
+@receiver(post_delete, sender=Application)
+def remove_application_documents(sender, instance, **kwargs):
+    for field in (instance.cv_file, instance.cover_note_file):
+        if field:
+            field.storage.delete(field.name)
 
 
 class SavedJob(models.Model):

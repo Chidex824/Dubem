@@ -25,3 +25,12 @@ def send_reset_email(user):
         "If you did not ask for this, you can ignore this email.\n\nDubem",
         settings.DEFAULT_FROM_EMAIL, [user.email],
     )
+
+
+def send_login_alert_email(user):
+    send_mail(
+        "New sign-in to your Dubem account",
+        f"Hi {user.name},\n\nA successful sign-in to your Dubem account just occurred.\n\n"
+        "If this was not you, reset your password immediately from the sign-in page.\n\nDubem",
+        settings.DEFAULT_FROM_EMAIL, [user.email],
+    )

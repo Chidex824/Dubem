@@ -14,7 +14,7 @@ from rest_framework.views import APIView
 
 from listings.models import Organization
 
-from .emails import send_reset_email, send_verification_email
+from .emails import send_login_alert_email, send_reset_email, send_verification_email
 from .models import User
 from .serializers import (LoginSerializer, ResetConfirmSerializer, SignupSerializer, user_payload)
 from .tokens import read_reset_token, read_verify_token
@@ -100,6 +100,7 @@ class LoginView(APIView):
         if not user:
             return Response({"detail": "Email or password is incorrect."}, status=400)
         token, _ = Token.objects.get_or_create(user=user)
+        transaction.on_commit(lambda: send_login_alert_email(user), robust=True)
         return Response({"token": token.key, "user": user_payload(user)})
 
 

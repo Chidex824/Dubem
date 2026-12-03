@@ -14,8 +14,8 @@ jobs:
       DATABASE_URL: postgres://dubem:dubem@localhost:5432/dubem
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.13", cache: pip }
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.14", cache: pip }
       - run: pip install -r requirements.txt
       - run: python manage.py makemigrations --check --dry-run
       - run: python manage.py test

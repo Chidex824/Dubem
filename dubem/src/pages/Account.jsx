@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Icon from "../components/Icon.jsx";
 import { useAuth } from "../auth/AuthContext.jsx";
+import { applications as fetchApplications } from "../api/client.js";
 
 const initialAlerts = [
   { id: 1, name: "Remote Django jobs",      chips: ["Job", "Remote-Global"],   freq: "instant", on: true },
@@ -24,6 +25,22 @@ export default function Account() {
   const [alerts, setAlerts] = useState(initialAlerts);
   const [saved, setSaved] = useState(initialSaved);
   const [form, setForm] = useState({ q: "", type: "Job", region: "Africa" });
+  const [myApplications, setMyApplications] = useState([]);
+  const [applicationsError, setApplicationsError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    fetchApplications()
+      .then((data) => {
+        if (active) setMyApplications(data);
+      })
+      .catch((err) => {
+        if (active) setApplicationsError(err.message || "Could not load your applications.");
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const changeAlert = (id, changes) =>
     setAlerts(alerts.map((a) => (a.id === id ? { ...a, ...changes } : a)));
@@ -55,6 +72,29 @@ export default function Account() {
               <Icon name="shield" />Email verified
             </div>
           </div>
+
+          <section aria-labelledby="my-applications-heading">
+            <div className="sec-head">
+              <h3 id="my-applications-heading">My applications</h3>
+              <span className="note">{myApplications.length} submitted</span>
+            </div>
+            {applicationsError && <div className="banner banner-bad" role="alert"><div>{applicationsError}</div></div>}
+            <div className="rows">
+              {myApplications.length ? myApplications.map((application) => (
+                <div className="row" key={application.id}>
+                  <div className="grow">
+                    <b>{application.listingTitle}</b>
+                    <span className="note">{application.organizationName}</span>
+                  </div>
+                  <div className="row-tools">
+                    <span className={`pill pill-${application.status === "rejected" ? "warn" : application.status === "hired" || application.status === "shortlisted" ? "ok" : "info"}`}>
+                      {application.status.replace(/_/g, " ")}
+                    </span>
+                  </div>
+                </div>
+              )) : <p className="note">You have not applied to any in-app listings yet.</p>}
+            </div>
+          </section>
 
           <section aria-labelledby="al-h">
             <div className="sec-head">

@@ -1,4 +1,5 @@
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
+export const DJANGO_ADMIN_URL = import.meta.env.VITE_DJANGO_ADMIN_URL || `${API}/admin/`;
 const TOKEN_KEY = "dubem_token";
 
 export const getToken = () => { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } };
@@ -14,10 +15,15 @@ function messageOf(data, status) {
 }
 
 async function request(path, { method = "GET", body, auth = true } = {}) {
-  const headers = { "Content-Type": "application/json" };
+  const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
+  const headers = isFormData ? {} : { "Content-Type": "application/json" };
   const token = getToken();
   if (auth && token) headers.Authorization = `Token ${token}`;
-  const res = await fetch(`${API}/api${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  const res = await fetch(`${API}/api${path}`, {
+    method,
+    headers,
+    body: body ? (isFormData ? body : JSON.stringify(body)) : undefined,
+  });
   if (res.status === 204) return null;
   let data = null;
   try { data = await res.json(); } catch { /* empty body */ }
@@ -63,6 +69,29 @@ export const updateListing = (slug, d) => request(`/jobs/${slug}/`, { method: "P
 export const closeListing = (slug) => request(`/jobs/${slug}/close/`, { method: "POST" });
 export const myStats = (days = 7) => request(`/my/stats/?days=${days}`);
 export const myOrg = () => request("/orgs/me/");
+export const applyToJob = (slug, formData) =>
+  request(`/jobs/${encodeURIComponent(slug)}/apply/`, { method: "POST", body: formData });
+export const applications = () => request("/applications/");
+export const updateApplicationStatus = (id, status) =>
+  request(`/applications/${id}/`, { method: "PATCH", body: { status } });
+
+export async function downloadApplicationFile(id, kind) {
+  const token = getToken();
+  const headers = token ? { Authorization: `Token ${token}` } : {};
+  const res = await fetch(`${API}/api/applications/${id}/files/${kind}/`, { headers });
+  if (!res.ok) {
+    let data = null;
+    try { data = await res.json(); } catch { /* empty or non-JSON response */ }
+    throw new Error(messageOf(data, res.status));
+  }
+  return res.blob();
+}
+
+// ---- admin ----
+export const adminQueue = () => request("/admin/queue/");
+export const approveListing = (slug) => request(`/admin/jobs/${slug}/approve/`, { method: "POST" });
+export const rejectListing = (slug, reason) => request(`/admin/jobs/${slug}/reject/`, { method: "POST", body: { reason } });
+export const adminAnalytics = (days = 14) => request(`/admin/analytics/?days=${days}`);
 
 // ---- analytics (fire and forget, never breaks a page) ----
 export const track = (slug, type, source) =>

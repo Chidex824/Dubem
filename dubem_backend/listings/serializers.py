@@ -1,7 +1,7 @@
 from django.utils import timezone
 from rest_framework import serializers
 
-from .models import Listing, Organization, PostingType, Report
+from .models import Application, Listing, Organization, PostingType, Report, validate_application_file
 
 HTTPS_OR_MAILTO = ("https://", "http://", "mailto:")
 
@@ -18,12 +18,13 @@ class ListingSerializer(serializers.ModelSerializer):
     closesAt = serializers.DateField(source="closes_at")
     applyUrl = serializers.CharField(source="apply_url")
     isOpen = serializers.BooleanField(source="is_open")
+    applicationMethod = serializers.CharField(source="application_method")
 
     class Meta:
         model = Listing
         fields = ["slug", "title", "org", "orgSlug", "verified", "type", "mode", "country", "city", "employmentType",
                   "pay", "postedAt", "closesAt", "applyUrl", "summary", "responsibilities", "requirements",
-                  "details", "isOpen"]
+                  "details", "isOpen", "applicationMethod"]
 
 
 class OwnerListingSerializer(ListingSerializer):
@@ -42,15 +43,19 @@ class OwnerListingSerializer(ListingSerializer):
 class ListingWriteSerializer(serializers.ModelSerializer):
     type = serializers.SlugRelatedField(source="posting_type", slug_field="slug", queryset=PostingType.objects.all())
     mode = serializers.ChoiceField(source="work_mode", choices=Listing.MODES)
+    applicationMethod = serializers.ChoiceField(
+        source="application_method", choices=Listing.APPLICATION_METHODS, required=False,
+    )
     employmentType = serializers.CharField(source="employment_type", required=False, allow_blank=True)
     closesAt = serializers.DateField(source="closes_at", required=False, allow_null=True)
-    applyUrl = serializers.CharField(source="apply_url", max_length=300)
+    applyUrl = serializers.CharField(source="apply_url", max_length=300, required=False, allow_blank=True)
     shareWhatsapp = serializers.BooleanField(source="share_whatsapp", required=False)
     description = serializers.CharField(source="summary")
 
     class Meta:
         model = Listing
-        fields = ["title", "type", "mode", "country", "city", "employmentType", "pay", "closesAt", "applyUrl",
+        fields = ["title", "type", "mode", "country", "city", "employmentType", "pay", "closesAt",
+                  "applicationMethod", "applyUrl",
                   "description", "responsibilities", "requirements", "details", "shareWhatsapp"]
 
     def validate_applyUrl(self, v):
@@ -67,7 +72,54 @@ class ListingWriteSerializer(serializers.ModelSerializer):
     def validate(self, d):
         if d.get("work_mode") != "remote" and not d.get("country") and not self.partial:
             raise serializers.ValidationError({"country": "Country is required unless the role is fully remote."})
+        method = d.get("application_method", getattr(self.instance, "application_method", Listing.EXTERNAL))
+        apply_url = d.get("apply_url", getattr(self.instance, "apply_url", ""))
+        if method == Listing.EXTERNAL and not apply_url:
+            raise serializers.ValidationError({"applyUrl": "Provide an application link for external applications."})
+        if method == Listing.IN_APP:
+            d["apply_url"] = ""
         return d
+
+
+class ApplicationCreateSerializer(serializers.Serializer):
+    cover_note = serializers.CharField(required=False, allow_blank=True, max_length=5000)
+    cv_file = serializers.FileField()
+    cover_note_file = serializers.FileField(required=False)
+
+    def validate_cv_file(self, upload):
+        validate_application_file(upload)
+        return upload
+
+    def validate_cover_note_file(self, upload):
+        validate_application_file(upload)
+        return upload
+
+
+class ApplicationSerializer(serializers.ModelSerializer):
+    listingSlug = serializers.CharField(source="listing.slug", read_only=True)
+    listingTitle = serializers.CharField(source="listing.title", read_only=True)
+    organizationName = serializers.CharField(source="listing.organization.name", read_only=True)
+    applicantName = serializers.CharField(source="applicant.name", read_only=True)
+    applicantEmail = serializers.EmailField(source="applicant.email", read_only=True)
+    coverNote = serializers.CharField(source="cover_note", read_only=True)
+    hasCv = serializers.SerializerMethodField()
+    hasCoverNoteFile = serializers.SerializerMethodField()
+    createdAt = serializers.DateTimeField(source="created_at", read_only=True)
+    updatedAt = serializers.DateTimeField(source="updated_at", read_only=True)
+
+    class Meta:
+        model = Application
+        fields = [
+            "id", "listingSlug", "listingTitle", "organizationName", "applicantName", "applicantEmail",
+            "coverNote", "status", "hasCv", "hasCoverNoteFile", "createdAt", "updatedAt",
+        ]
+        read_only_fields = fields
+
+    def get_hasCv(self, application):
+        return bool(application.cv_file)
+
+    def get_hasCoverNoteFile(self, application):
+        return bool(application.cover_note_file)
 
 
 class OrgSerializer(serializers.ModelSerializer):

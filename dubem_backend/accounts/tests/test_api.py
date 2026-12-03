@@ -3,6 +3,7 @@ from datetime import timedelta
 
 from django.core import mail
 from django.core.cache import cache
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.utils import timezone
 from rest_framework.test import APITestCase
@@ -11,7 +12,7 @@ from accounts.models import User
 from alerts.models import SavedSearch
 from alerts.sending import send_alerts
 from analytics.models import AnalyticsEvent
-from listings.models import DistributionLog, Listing, Organization
+from listings.models import Application, DistributionLog, Listing, Organization
 
 
 def link_in_mail(n=-1):
@@ -94,8 +95,10 @@ class AuthTests(Base):
 
     def test_login_logout_me(self):
         self.signup()
-        r = self.client.post("/api/auth/login/", {"email": "ADA@example.com", "password": "correct-horse-battery"}, format="json")
+        with self.captureOnCommitCallbacks(execute=True):
+            r = self.client.post("/api/auth/login/", {"email": "ADA@example.com", "password": "correct-horse-battery"}, format="json")
         self.assertEqual(r.status_code, 200)
+        self.assertEqual(mail.outbox[-1].subject, "New sign-in to your Dubem account")
         self.auth(r.data["token"])
         self.assertEqual(self.client.get("/api/auth/me/").data["email"], "ada@example.com")
         self.assertEqual(self.client.post("/api/auth/logout/").status_code, 204)
@@ -208,8 +211,10 @@ class PostingAndModerationTests(Base):
 
     def test_post_goes_to_queue_not_public(self):
         self.org()
-        r = self.client.post("/api/jobs/", POST, format="json")
+        with self.captureOnCommitCallbacks(execute=True):
+            r = self.client.post("/api/jobs/", POST, format="json")
         self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(mail.outbox[-1].subject, "Listing received: Data Analyst")
         self.assertEqual(r.data["status"], "pending")
         self.assertIn("Unverified organization", r.data["flags"])
         self.assertEqual(Listing.objects.get().posted_at, None)
@@ -228,6 +233,16 @@ class PostingAndModerationTests(Base):
         self.assertEqual(self.client.post("/api/jobs/", {**POST, "type": "nope"}, format="json").status_code, 400)
         self.assertEqual(self.client.post("/api/jobs/", {**POST, "country": ""}, format="json").status_code, 400)
         self.assertEqual(self.client.post("/api/jobs/", {**POST, "closesAt": "2001-01-01"}, format="json").status_code, 400)
+
+    def test_in_app_listing_does_not_require_an_external_url(self):
+        self.org()
+        r = self.client.post(
+            "/api/jobs/",
+            {**POST, "applicationMethod": "in_app", "applyUrl": ""},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(r.data["applicationMethod"], "in_app")
 
     def test_suspended_org_blocked(self):
         self.org()
@@ -250,8 +265,10 @@ class PostingAndModerationTests(Base):
         self.client.credentials()
         self.admin()
         self.assertEqual(len(self.client.get("/api/admin/queue/").data), 1)
-        r = self.client.post(f"/api/admin/jobs/{slug}/approve/")
+        with self.captureOnCommitCallbacks(execute=True):
+            r = self.client.post(f"/api/admin/jobs/{slug}/approve/")
         self.assertEqual(r.data["status"], "approved")
+        self.assertEqual(mail.outbox[-1].subject, "Your listing is live: Data Analyst")
         self.assertIsNotNone(r.data["postedAt"])
         self.assertEqual(DistributionLog.objects.get().status, "skipped")  # no webhook configured
         self.client.force_authenticate(None)
@@ -267,6 +284,72 @@ class PostingAndModerationTests(Base):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(Listing.objects.get().status, "approved")
         self.assertEqual(DistributionLog.objects.get().status, "failed")
+
+
+class ApplicationTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.listing = self.org_with_listing(
+            status=Listing.APPROVED,
+            application_method=Listing.IN_APP,
+            apply_url="",
+        )
+        self.applicant = self.verified_user("applicant@example.com")
+
+    @staticmethod
+    def application_files():
+        return {
+            "cv_file": SimpleUploadedFile("cv.pdf", b"%PDF-1.4\nCV content"),
+            "cover_note": "I am interested in this role.",
+            "cover_note_file": SimpleUploadedFile("cover.pdf", b"%PDF-1.4\nCover content"),
+        }
+
+    def test_apply_notifies_both_parties_and_owner_can_update_status(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(
+                f"/api/jobs/{self.listing.slug}/apply/",
+                self.application_files(),
+                format="multipart",
+            )
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(Application.objects.count(), 1)
+        self.assertEqual(mail.outbox[-2].subject, "New application: Backend Developer")
+        self.assertEqual(mail.outbox[-1].subject, "Application received: Backend Developer")
+
+        application = Application.objects.get()
+        self.client.force_authenticate(self.listing.organization.owner)
+        self.assertEqual(self.client.get("/api/applications/").data[0]["applicantEmail"], self.applicant.email)
+        self.assertEqual(self.client.get(f"/api/applications/{application.pk}/files/cv/").status_code, 200)
+
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.patch(
+                f"/api/applications/{application.pk}/",
+                {"status": Application.SHORTLISTED},
+                format="json",
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(mail.outbox[-1].subject, "Application update: Backend Developer")
+
+    def test_application_requires_valid_cv_and_cannot_be_submitted_twice(self):
+        bad = self.client.post(
+            f"/api/jobs/{self.listing.slug}/apply/",
+            {"cv_file": SimpleUploadedFile("cv.pdf", b"not a pdf")},
+            format="multipart",
+        )
+        self.assertEqual(bad.status_code, 400)
+
+        good = self.client.post(
+            f"/api/jobs/{self.listing.slug}/apply/",
+            self.application_files(),
+            format="multipart",
+        )
+        self.assertEqual(good.status_code, 201, good.data)
+        duplicate = self.client.post(
+            f"/api/jobs/{self.listing.slug}/apply/",
+            self.application_files(),
+            format="multipart",
+        )
+        self.assertEqual(duplicate.status_code, 409)
 
     def test_reject_needs_reason_and_hides(self):
         self.org()

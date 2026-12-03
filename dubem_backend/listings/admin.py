@@ -1,8 +1,10 @@
 from django.contrib import admin
+from django.db import transaction
 from django.utils import timezone
 
 from .distribution import distribute
-from .models import DistributionLog, Listing, Organization, PostingType, Report, SavedJob
+from .emails import send_application_status_update, send_listing_approved
+from .models import Application, DistributionLog, Listing, Organization, PostingType, Report, SavedJob
 
 
 @admin.register(Organization)
@@ -25,6 +27,7 @@ def approve(modeladmin, request, qs):
         l.posted_at = l.posted_at or timezone.now()
         l.save()
         distribute(l)
+        transaction.on_commit(lambda listing=l: send_listing_approved(listing), robust=True)
 
 
 @admin.action(description="Reject selected")
@@ -41,3 +44,21 @@ class ListingAdmin(admin.ModelAdmin):
 
 
 admin.site.register([Report, SavedJob, DistributionLog])
+
+
+@admin.register(Application)
+class ApplicationAdmin(admin.ModelAdmin):
+    list_display = ("listing", "applicant", "status", "created_at")
+    list_filter = ("status", "created_at")
+    search_fields = ("listing__title", "applicant__email", "applicant__name")
+
+    def save_model(self, request, obj, form, change):
+        previous_status = None
+        if change:
+            previous_status = Application.objects.get(pk=obj.pk).status
+        super().save_model(request, obj, form, change)
+        if previous_status and previous_status != obj.status:
+            transaction.on_commit(
+                lambda application=obj: send_application_status_update(application),
+                robust=True,
+            )
