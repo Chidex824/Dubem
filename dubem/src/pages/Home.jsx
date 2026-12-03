@@ -109,7 +109,7 @@ export default function Home() {
           <p>Follow Dubem on WhatsApp or Telegram, or create an account to get alerts for the searches you care about.</p>
         </div>
         <div className="acts">
-          <a className="btn btn-primary" href="">WhatsApp channel</a>
+          <a className="btn btn-primary" href="https://whatsapp.com/channel/0029VaZYrKT9sBl66jn1nS24">WhatsApp channel</a>
           <a className="btn btn-ghost" href="#">Telegram</a>
           <Link className="btn btn-ghost" to="/signup"><Icon name="bell" small />Create alerts</Link>
         </div>
