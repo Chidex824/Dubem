@@ -20,7 +20,10 @@ ALLOWED_HOSTS = [h for h in env("ALLOWED_HOSTS", "localhost,127.0.0.1,testserver
 
 # Where the React app lives. Used in links inside emails and for CORS.
 FRONTEND_URL = env("FRONTEND_URL", "http://localhost:5173").rstrip("/")
-CORS_ALLOWED_ORIGINS = [o for o in env("CORS_ORIGINS", FRONTEND_URL).split(",") if o]
+CORS_ORIGINS = [origin.strip() for origin in env("CORS_ORIGINS", FRONTEND_URL).split(",") if origin.strip()]
+if DEBUG:
+    CORS_ORIGINS.extend(["http://localhost:5173", "http://127.0.0.1:5173"])
+CORS_ALLOWED_ORIGINS = list(dict.fromkeys(CORS_ORIGINS))
 CSRF_TRUSTED_ORIGINS = CORS_ALLOWED_ORIGINS
 CORS_ALLOW_ALL_ORIGINS = env_bool("CORS_ALLOW_ALL_ORIGINS", False)
 INSTALLED_APPS = [
