@@ -14,7 +14,7 @@ export default function VerifyEmail() {
           <p style={{ marginTop: 6 }}>
             {status === "verified" && <>Your email has been verified. You can now save jobs and create alerts.</>}
             {status === "expired" && <>This link has expired. Request a new verification email to continue.</>}
-            {!status && <>We sent a verification link to your email. It expires in 24 hours.</>}
+            {!status && <>We sent a verification link to your email. It expires in 48 hours.</>}
           </p>
 
           <div className="states">

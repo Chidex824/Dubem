@@ -285,6 +285,36 @@ class PostingAndModerationTests(Base):
         self.assertEqual(Listing.objects.get().status, "approved")
         self.assertEqual(DistributionLog.objects.get().status, "failed")
 
+    def test_reject_needs_reason_and_hides(self):
+        self.org()
+        slug = self.client.post("/api/jobs/", POST, format="json").data["slug"]
+        self.client.credentials()
+        self.admin()
+        self.assertEqual(self.client.post(f"/api/admin/jobs/{slug}/reject/", {}, format="json").status_code, 400)
+        r = self.client.post(f"/api/admin/jobs/{slug}/reject/", {"reason": "Asks for a fee"}, format="json")
+        self.assertEqual(r.data["status"], "rejected")
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get("/api/jobs/").data["count"], 0)
+
+    def test_org_edit_returns_to_queue_and_close(self):
+        l = self.org_with_listing()
+        self.client.force_authenticate(l.organization.owner)
+        r = self.client.patch(f"/api/jobs/{l.slug}/", {"title": "Senior Backend Developer"}, format="json")
+        self.assertEqual((r.status_code, r.data["status"]), (200, "pending"))
+        self.assertEqual(self.client.post(f"/api/jobs/{l.slug}/close/").data["status"], "closed")
+
+    def test_other_org_cannot_edit(self):
+        l = self.org_with_listing()
+        self.org()
+        self.assertEqual(self.client.patch(f"/api/jobs/{l.slug}/", {"title": "x"}, format="json").status_code, 403)
+
+    def test_admin_verifies_and_suspends_org(self):
+        l = self.org_with_listing()
+        self.admin()
+        self.assertFalse(self.client.post("/api/admin/orgs/acme/unverify/").data["verified"])
+        self.assertTrue(self.client.post("/api/admin/orgs/acme/suspend/").data["suspended"])
+        self.assertEqual(self.client.post("/api/admin/orgs/acme/explode/").status_code, 404)
+
 
 class ApplicationTests(Base):
     def setUp(self):
@@ -350,36 +380,6 @@ class ApplicationTests(Base):
             format="multipart",
         )
         self.assertEqual(duplicate.status_code, 409)
-
-    def test_reject_needs_reason_and_hides(self):
-        self.org()
-        slug = self.client.post("/api/jobs/", POST, format="json").data["slug"]
-        self.client.credentials()
-        self.admin()
-        self.assertEqual(self.client.post(f"/api/admin/jobs/{slug}/reject/", {}, format="json").status_code, 400)
-        r = self.client.post(f"/api/admin/jobs/{slug}/reject/", {"reason": "Asks for a fee"}, format="json")
-        self.assertEqual(r.data["status"], "rejected")
-        self.client.force_authenticate(None)
-        self.assertEqual(self.client.get("/api/jobs/").data["count"], 0)
-
-    def test_org_edit_returns_to_queue_and_close(self):
-        l = self.org_with_listing()
-        self.client.force_authenticate(l.organization.owner)
-        r = self.client.patch(f"/api/jobs/{l.slug}/", {"title": "Senior Backend Developer"}, format="json")
-        self.assertEqual((r.status_code, r.data["status"]), (200, "pending"))
-        self.assertEqual(self.client.post(f"/api/jobs/{l.slug}/close/").data["status"], "closed")
-
-    def test_other_org_cannot_edit(self):
-        l = self.org_with_listing()
-        self.org()
-        self.assertEqual(self.client.patch(f"/api/jobs/{l.slug}/", {"title": "x"}, format="json").status_code, 403)
-
-    def test_admin_verifies_and_suspends_org(self):
-        l = self.org_with_listing()
-        self.admin()
-        self.assertFalse(self.client.post("/api/admin/orgs/acme/unverify/").data["verified"])
-        self.assertTrue(self.client.post("/api/admin/orgs/acme/suspend/").data["suspended"])
-        self.assertEqual(self.client.post("/api/admin/orgs/acme/explode/").status_code, 404)
 
 
 class SavedAlertsAnalyticsTests(Base):
