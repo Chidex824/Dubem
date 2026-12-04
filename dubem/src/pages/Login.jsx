@@ -52,7 +52,7 @@ export default function Login() {
           <button className="btn btn-primary" type="submit" disabled={submitting}>
             {submitting ? "Signing in..." : "Sign in"}
           </button>
-          <p className="note"><Link to="/login">Forgot your password?</Link></p>
+          <p className="note"><Link to="/forgot-password">Forgot your password?</Link></p>
           <p className="note">New to Dubem? <Link to="/signup">Create an account</Link></p>
         </form>
       </div>

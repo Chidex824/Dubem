@@ -8,7 +8,7 @@ const TOKEN_KEY = "dubem_token";
 
 function apiBase() {
   if (!API) {
-    throw new Error("Backend URL is not configured. Set VITE_API_URL in Vercel to your public Django backend URL, then redeploy.");
+    throw new Error("Backend URL is not configured. Set VITE_API_URL in your frontend deployment settings to the public Django backend URL, then rebuild and redeploy.");
   }
   return API;
 }

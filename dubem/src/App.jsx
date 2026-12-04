@@ -9,6 +9,8 @@ import JobDetail from "./pages/JobDetail.jsx";
 import ForOrgs from "./pages/ForOrgs.jsx";
 import Login from "./pages/Login.jsx";
 import Signup from "./pages/Signup.jsx";
+import ForgotPassword from "./pages/ForgotPassword.jsx";
+import ResetPassword from "./pages/ResetPassword.jsx";
 import Privacy from "./pages/Privacy.jsx";
 import Terms from "./pages/Terms.jsx";
 import VerifyEmail from "./pages/VerifyEmail.jsx";
@@ -35,6 +37,8 @@ export default function App() {
         <Route path="/for-organizations" element={<ForOrgs />} />
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/verify-email" element={<VerifyEmail />} />
         <Route path="/account" element={<RequiredRole roles={["seeker"]}><Account /></RequiredRole>} />
         <Route path="/post" element={<RequiredRole roles={["org"]}><Post /></RequiredRole>} />
