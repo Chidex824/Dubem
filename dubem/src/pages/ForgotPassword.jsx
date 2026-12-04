@@ -28,7 +28,7 @@ export default function ForgotPassword() {
     <section className="panel pad">
       <div className="card" style={{ maxWidth: 440, marginInline: "auto" }}>
         <h2>Reset your password</h2>
-        <p className="note">Enter the email address on your account and we’ll send a reset link if it exists.</p>
+        <p className="note">Enter your account email and we’ll send a reset link if it exists.</p>
 
         {sent ? (
           <>

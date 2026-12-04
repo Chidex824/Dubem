@@ -8,7 +8,7 @@ const TOKEN_KEY = "dubem_token";
 
 function apiBase() {
   if (!API) {
-    throw new Error("Backend URL is not configured. Set VITE_API_URL in your frontend deployment settings to the public Django backend URL, then rebuild and redeploy.");
+    throw new Error("Backend URL is not configured. Set VITE_API_URL to your public Django backend URL, then rebuild and redeploy.");
   }
   return API;
 }
@@ -31,11 +31,19 @@ async function request(path, { method = "GET", body, auth = true } = {}) {
   const headers = isFormData ? {} : { "Content-Type": "application/json" };
   const token = getToken();
   if (auth && token) headers.Authorization = `Token ${token}`;
-  const res = await fetch(`${base}/api${path}`, {
-    method,
-    headers,
-    body: body ? (isFormData ? body : JSON.stringify(body)) : undefined,
-  });
+  let res;
+  try {
+    res = await fetch(`${base}/api${path}`, {
+      method,
+      headers,
+      body: body ? (isFormData ? body : JSON.stringify(body)) : undefined,
+    });
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new Error("Could not reach the backend. Check that the Django API is deployed, VITE_API_URL is correct, and CORS allows this site.");
+    }
+    throw error;
+  }
   if (res.status === 204) return null;
   let data = null;
   try { data = await res.json(); } catch { /* empty body */ }
