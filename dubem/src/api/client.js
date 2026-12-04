@@ -10,6 +10,20 @@ function apiBase() {
   if (!API) {
     throw new Error("Backend URL is not configured. Set VITE_API_URL to your public Django backend URL, then rebuild and redeploy.");
   }
+  if (!import.meta.env.DEV) {
+    let apiUrl;
+    try {
+      apiUrl = new URL(API);
+    } catch {
+      throw new Error("VITE_API_URL must be a full public Django backend origin, such as https://api.example.com.");
+    }
+    if (["localhost", "127.0.0.1", "::1", "[::1]"].includes(apiUrl.hostname)) {
+      throw new Error("VITE_API_URL points to localhost, which only exists on your own computer. Deploy Django and set VITE_API_URL to its public HTTPS URL.");
+    }
+    if (apiUrl.protocol !== "https:") {
+      throw new Error("VITE_API_URL must use HTTPS in production.");
+    }
+  }
   return API;
 }
 
