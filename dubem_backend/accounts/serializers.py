@@ -45,6 +45,10 @@ class LoginSerializer(serializers.Serializer):
     password = serializers.CharField(trim_whitespace=False)
 
 
+class GoogleLoginSerializer(serializers.Serializer):
+    credential = serializers.CharField(trim_whitespace=True)
+
+
 class ResetConfirmSerializer(serializers.Serializer):
     token = serializers.CharField()
     password = serializers.CharField(trim_whitespace=False)

@@ -14,11 +14,28 @@ python manage.py runserver                            # http://localhost:8000
 python manage.py test                                 # 39 tests
 ```
 With Docker + PostgreSQL: `docker compose up --build`.
-Without email credentials, messages print in the terminal. To send through Postmark, set
-`POSTMARK_SMTP_USERNAME` and `POSTMARK_SMTP_PASSWORD` in the backend `.env` to the SMTP Token
-Access Key and Secret Key. A Server API Token can also be used for both values. Set
-`DEFAULT_FROM_EMAIL` to a sender signature/domain verified in Postmark, and configure SPF, DKIM,
-and DMARC for that domain. Do not put these credentials in React environment variables.
+Without Google Gmail API credentials, messages print in the terminal. To send verification,
+password-reset, sign-in alert, application, and job-update emails through Gmail, enable the Gmail
+API in Google Cloud and configure `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
+`GOOGLE_REFRESH_TOKEN`, and `DEFAULT_FROM_EMAIL` in the backend environment. The refresh token
+must have the `https://www.googleapis.com/auth/gmail.send` scope, and the sender address must be
+the authorized Gmail account or a configured send-as alias. Keep the client secret and refresh
+token in Google Secret Manager for production; do not put them in React environment variables.
+
+Google sign-in uses a Google OAuth web client ID. Set `GOOGLE_CLIENT_ID` in Django and
+`VITE_GOOGLE_CLIENT_ID` in the React/Vercel environment to the same web client ID. New users who
+sign in with Google get seeker accounts; organizations should use the standard organization
+signup flow. Google sign-in confirms the email address with Google's verified ID token.
+
+In Google Cloud Console, enable the Gmail API and create a Web application OAuth client. Add the
+React app's development and production origins as authorized JavaScript origins. To obtain the
+Gmail refresh token, authorize the sender account for the `gmail.send` scope using that OAuth
+client (for example, through Google's OAuth 2.0 Playground with your own client credentials).
+If using the Playground, add `https://developers.google.com/oauthplayground` as an authorized
+redirect URI on the OAuth client.
+Store the resulting refresh token and client secret only in backend secrets. For an external
+OAuth consent screen, Google may require app verification for Gmail scopes; test-mode refresh
+tokens can expire, so complete the consent-screen publishing steps before production use.
 
 The application form accepts a required PDF/DOC/DOCX CV (maximum 5 MB), an optional cover note,
 and an optional cover-note document. Files are stored under the private backend `MEDIA_ROOT` and
@@ -33,7 +50,7 @@ The Django API can run as a public Cloud Run service while account data remains 
 ```bash
 gcloud run deploy dubem-api --source . --region YOUR_REGION --port 8080 --allow-unauthenticated
 ```
-Before deploying, configure these Cloud Run environment variables: `DEBUG=0`, `ALLOWED_HOSTS=.run.app`, `FRONTEND_URL=https://dubem-iota.vercel.app`, `CORS_ORIGINS=https://dubem-iota.vercel.app`, and `DEFAULT_FROM_EMAIL` set to a verified Postmark sender. Store `SECRET_KEY`, Neon `DATABASE_URL` (include `sslmode=require`), `POSTMARK_SMTP_USERNAME`, and `POSTMARK_SMTP_PASSWORD` in Google Secret Manager and mount them as Cloud Run environment variables. Grant the Cloud Run service identity Secret Manager Secret Accessor for those secrets. Do not put secret values in frontend or source control. Without Postmark secrets, Django uses console email and password-reset links will not reach users.
+Before deploying, configure these Cloud Run environment variables: `DEBUG=0`, `ALLOWED_HOSTS=.run.app`, `FRONTEND_URL=https://dubem-iota.vercel.app`, `CORS_ORIGINS=https://dubem-iota.vercel.app`, and `DEFAULT_FROM_EMAIL` set to the Gmail account or authorized send-as address. Store `SECRET_KEY`, Neon `DATABASE_URL` (include `sslmode=require`), `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REFRESH_TOKEN` in Google Secret Manager; set `GOOGLE_CLIENT_ID` as a Cloud Run environment variable. Grant the Cloud Run service identity Secret Manager Secret Accessor for those secrets. Do not put secret values in frontend or source control. Without Gmail API credentials, Django prints messages to the console and emails will not reach users.
 
 After deployment, set Vercel's `VITE_API_URL` to the Cloud Run HTTPS origin (origin only, no `/api`) and redeploy the frontend. The backend CORS origin and email `FRONTEND_URL` must match the frontend URL above. Cloud Run resources may incur charges; review the Google Cloud pricing and billing settings before deployment.
 
@@ -44,7 +61,7 @@ For the Vercel frontend, set `VITE_API_URL` to the public HTTPS origin of the de
 
 Create admin users with `python manage.py createsuperuser`; public signup only creates seeker or organization accounts. Those admin accounts can sign in to the React dashboard with the same credentials.
 
-New seeker and organization accounts are signed in immediately, but their email remains unverified until they use the verification link. Verification emails continue to be sent, and verification-gated actions stay protected. Without SMTP credentials, the link is printed in the Django terminal; configure Postmark when your sender domain is ready.
+New seeker and organization accounts are signed in immediately, but their email remains unverified until they use the verification link. Verification emails continue to be sent, and verification-gated actions stay protected. Without Gmail API credentials, the link is printed in the Django terminal. Google sign-in is available on `/login`; Google-created accounts are seekers and are email-verified by Google.
 
 ## API
 | Method & path | Who | What |
@@ -62,7 +79,7 @@ New seeker and organization accounts are signed in immediately, but their email 
 | GET/POST `/api/alerts/` · PATCH/DELETE `/api/alerts/<id>/` | verified user | saved-search alerts |
 | GET `/api/alerts/unsubscribe/<token>/` | anyone | one-click unsubscribe |
 | POST `/api/events/` `{slug,type:view\|apply_click,source}` | anyone | analytics |
-| POST `/api/auth/signup/` `login/` `logout/` `resend/` `password-reset/` `password-reset/confirm/` · GET/PATCH/DELETE `/api/auth/me/` | | accounts |
+| POST `/api/auth/signup/` `login/` `google/` `logout/` `resend/` `password-reset/` `password-reset/confirm/` · GET/PATCH/DELETE `/api/auth/me/` | | accounts |
 | GET `/api/auth/verify/?token=` | email link | verifies, redirects to `/signup?status=verified\|expired` |
 | GET `/api/admin/queue/` · POST `/api/admin/jobs/<slug>/approve\|reject/` | admin | moderation (reject needs `reason`) |
 | GET `/api/admin/analytics/?days=` · `/api/admin/orgs/` · POST `/api/admin/orgs/<slug>/verify\|unverify\|suspend\|unsuspend/` | admin | analytics, org verification |

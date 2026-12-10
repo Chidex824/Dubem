@@ -1,6 +1,6 @@
 // Drop-in replacement for src/api/jobs.js once the Django API is running.
 // Same two exports, same fields, so no page or hook changes.
-// Set VITE_API_URL (e.g. http://localhost:8000) in the frontend's .env; leave empty if you proxy /api in vite.config.js.
+// Set VITE_API_URL (e.g. https://www.dubem-iota.vercel.app) in the frontend's .env; leave empty if you proxy /api in vite.config.js.
 import { initialsOf } from "../lib/format.js";
 
 const API = import.meta.env.VITE_API_URL || "";

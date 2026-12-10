@@ -1,7 +1,7 @@
 const configuredApi = import.meta.env.VITE_API_URL?.trim();
 const API = configuredApi
   ? configuredApi.replace(/\/+$/, "")
-  : import.meta.env.DEV ? "http://localhost:8000" : "";
+  : import.meta.env.DEV ? "https://www.dubem-iota.vercel.app" : "";
 export const DJANGO_ADMIN_URL = import.meta.env.VITE_DJANGO_ADMIN_URL?.trim()
   || (API ? `${API}/admin/` : "");
 const TOKEN_KEY = "dubem_token";
@@ -74,6 +74,8 @@ async function request(path, { method = "GET", body, auth = true } = {}) {
 export const signup = (d) => request("/auth/signup/", { method: "POST", body: d, auth: false })
   .then((r) => { setToken(r.token); return r; });
 export const login = (email, password) => request("/auth/login/", { method: "POST", body: { email, password }, auth: false })
+  .then((r) => { setToken(r.token); return r; });
+export const googleLogin = (credential) => request("/auth/google/", { method: "POST", body: { credential }, auth: false })
   .then((r) => { setToken(r.token); return r; });
 export const logout = () => request("/auth/logout/", { method: "POST" }).catch(() => {}).finally(() => setToken(null));
 export const me = () => request("/auth/me/");

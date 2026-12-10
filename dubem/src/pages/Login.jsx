@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import Field from "../components/Field.jsx";
-import { login as loginRequest } from "../api/client.js";
+import GoogleSignInButton from "../components/GoogleSignInButton.jsx";
+import { googleLogin, login as loginRequest } from "../api/client.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 
 const HOME_FOR = { seeker: "/account", org: "/post", admin: "/admin" };
@@ -35,6 +36,21 @@ export default function Login() {
     }
   }
 
+  async function signInWithGoogle(credential) {
+    setError("");
+    setSubmitting(true);
+    try {
+      const result = await googleLogin(credential);
+      signIn(result.user, result.token);
+      const target = from || HOME_FOR[result.user?.role] || "/";
+      navigate(target, { replace: true });
+    } catch (err) {
+      setError(err.message || "Could not sign you in with Google.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   return (
     <section className="panel pad">
       <div className="card" style={{ maxWidth: 440, marginInline: "auto" }}>
@@ -52,6 +68,13 @@ export default function Login() {
           <button className="btn btn-primary" type="submit" disabled={submitting}>
             {submitting ? "Signing in..." : "Sign in"}
           </button>
+          <div className="form" aria-label="Google sign-in">
+            <p className="note">Or sign in with Google</p>
+            <GoogleSignInButton
+              onCredential={signInWithGoogle}
+              onError={setError}
+            />
+          </div>
           <p className="note"><Link to="/forgot-password">Forgot your password?</Link></p>
           <p className="note">New to Dubem? <Link to="/signup">Create an account</Link></p>
         </form>

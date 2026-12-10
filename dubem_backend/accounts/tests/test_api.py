@@ -1,5 +1,6 @@
 import re
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.core import mail
 from django.core.cache import cache
@@ -119,6 +120,76 @@ class AuthTests(Base):
         self.signup()
         r = self.client.post("/api/auth/login/", {"email": "ada@example.com", "password": "nope-nope-nope"}, format="json")
         self.assertEqual(r.status_code, 400)
+
+    @override_settings(GOOGLE_CLIENT_ID="google-client-id")
+    @patch("accounts.views.id_token.verify_oauth2_token")
+    def test_google_login_creates_verified_seeker(self, verify_token):
+        verify_token.return_value = {
+            "sub": "google-user-id",
+            "email": "ada@example.com",
+            "email_verified": True,
+            "name": "Ada Lovelace",
+        }
+
+        response = self.client.post(
+            "/api/auth/google/",
+            {"credential": "google-id-token"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["user"]["role"], "seeker")
+        self.assertTrue(response.data["user"]["emailVerified"])
+        self.assertFalse(User.objects.get(email="ada@example.com").has_usable_password())
+
+    @override_settings(GOOGLE_CLIENT_ID="google-client-id")
+    @patch("accounts.views.id_token.verify_oauth2_token")
+    def test_google_login_verifies_existing_account(self, verify_token):
+        self.signup()
+        verify_token.return_value = {
+            "sub": "google-user-id",
+            "email": "ada@example.com",
+            "email_verified": True,
+            "name": "Ada Lovelace",
+        }
+
+        response = self.client.post(
+            "/api/auth/google/",
+            {"credential": "google-id-token"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertTrue(User.objects.get(email="ada@example.com").email_verified)
+
+    @override_settings(GOOGLE_CLIENT_ID="google-client-id")
+    @patch("accounts.views.id_token.verify_oauth2_token")
+    def test_google_login_rejects_unverified_email(self, verify_token):
+        verify_token.return_value = {
+            "sub": "google-user-id",
+            "email": "ada@example.com",
+            "email_verified": False,
+            "name": "Ada Lovelace",
+        }
+
+        response = self.client.post(
+            "/api/auth/google/",
+            {"credential": "google-id-token"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(User.objects.filter(email="ada@example.com").exists())
+
+    @override_settings(GOOGLE_CLIENT_ID="")
+    def test_google_login_reports_missing_server_configuration(self):
+        response = self.client.post(
+            "/api/auth/google/",
+            {"credential": "google-id-token"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 503)
 
     def test_resend_does_not_reveal_accounts(self):
         a = self.client.post("/api/auth/resend/", {"email": "ghost@x.com"}, format="json")

@@ -19,10 +19,10 @@ if not DEBUG and SECRET_KEY.startswith("dev-only"):
 ALLOWED_HOSTS = [h for h in env("ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",") if h]
 
 # Where the React app lives. Used in links inside emails and for CORS.
-FRONTEND_URL = env("FRONTEND_URL", "http://localhost:5173").rstrip("/")
+FRONTEND_URL = env("FRONTEND_URL", "https://www.dubem-iota.vercel.app").rstrip("/")
 CORS_ORIGINS = [origin.strip() for origin in env("CORS_ORIGINS", FRONTEND_URL).split(",") if origin.strip()]
 if DEBUG:
-    CORS_ORIGINS.extend(["http://localhost:5173", "http://127.0.0.1:5173"])
+    CORS_ORIGINS.extend(["https://www.dubem-iota.vercel.app"])
 CORS_ALLOWED_ORIGINS = list(dict.fromkeys(CORS_ORIGINS))
 CSRF_TRUSTED_ORIGINS = CORS_ALLOWED_ORIGINS
 CORS_ALLOW_ALL_ORIGINS = env_bool("CORS_ALLOW_ALL_ORIGINS", False)
@@ -86,29 +86,24 @@ REST_FRAMEWORK = {
     },
 }
 
-# Postmark SMTP uses either an SMTP Token pair or the Server API Token for both fields.
-POSTMARK_SMTP_USERNAME = env("POSTMARK_SMTP_USERNAME", "")
-POSTMARK_SMTP_PASSWORD = env("POSTMARK_SMTP_PASSWORD", "")
-if bool(POSTMARK_SMTP_USERNAME) != bool(POSTMARK_SMTP_PASSWORD):
-    raise RuntimeError("Set both POSTMARK_SMTP_USERNAME and POSTMARK_SMTP_PASSWORD")
+GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID", "").strip()
+GOOGLE_CLIENT_SECRET = env("GOOGLE_CLIENT_SECRET", "").strip()
+GOOGLE_REFRESH_TOKEN = env("GOOGLE_REFRESH_TOKEN", "").strip()
+GOOGLE_SENDER_EMAIL = env("GOOGLE_SENDER_EMAIL", "").strip()
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL") or (
+    f"Dubem <{GOOGLE_SENDER_EMAIL}>"
+    if GOOGLE_SENDER_EMAIL
+    else "Dubem <no-reply@dubem.com>"
+)
 
-if POSTMARK_SMTP_USERNAME:
-    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
-    EMAIL_HOST = "smtp.postmarkapp.com"
-    EMAIL_PORT = 587
-    EMAIL_HOST_USER = POSTMARK_SMTP_USERNAME
-    EMAIL_HOST_PASSWORD = POSTMARK_SMTP_PASSWORD
-    EMAIL_USE_TLS = True
-elif env("EMAIL_HOST"):
-    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
-    EMAIL_HOST = env("EMAIL_HOST")
-    EMAIL_PORT = int(env("EMAIL_PORT", "587"))
-    EMAIL_HOST_USER = env("EMAIL_HOST_USER", "")
-    EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", "")
-    EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
+if bool(GOOGLE_CLIENT_SECRET) != bool(GOOGLE_REFRESH_TOKEN):
+    raise RuntimeError("Set both GOOGLE_CLIENT_SECRET and GOOGLE_REFRESH_TOKEN to enable Gmail API email.")
+if GOOGLE_CLIENT_SECRET and not GOOGLE_CLIENT_ID:
+    raise RuntimeError("Set GOOGLE_CLIENT_ID to enable Gmail API email.")
+if GOOGLE_CLIENT_SECRET:
+    EMAIL_BACKEND = "config.email_backend.GmailAPIEmailBackend"
 else:
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
-DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "Dubem <no-reply@dubem.com>")
 APPLICATION_MAX_FILE_SIZE = 5 * 1024 * 1024
 MEDIA_ROOT = Path(env("MEDIA_ROOT", str(BASE_DIR / "media")))
 

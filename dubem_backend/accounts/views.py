@@ -2,10 +2,13 @@ from django.conf import settings
 from django.contrib.auth import authenticate, password_validation
 from django.core import signing
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.http import HttpResponseRedirect
 from django.utils import timezone
 from django.utils.text import slugify
+from google.auth.exceptions import GoogleAuthError
+from google.auth.transport.requests import Request as GoogleAuthRequest
+from google.oauth2 import id_token
 from rest_framework import status
 from rest_framework.authtoken.models import Token
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -16,7 +19,13 @@ from listings.models import Organization
 
 from .emails import send_login_alert_email, send_reset_email, send_verification_email
 from .models import User
-from .serializers import (LoginSerializer, ResetConfirmSerializer, SignupSerializer, user_payload)
+from .serializers import (
+    GoogleLoginSerializer,
+    LoginSerializer,
+    ResetConfirmSerializer,
+    SignupSerializer,
+    user_payload,
+)
 from .tokens import read_reset_token, read_verify_token
 
 
@@ -99,6 +108,68 @@ class LoginView(APIView):
         user = authenticate(request, username=s.validated_data["email"].lower(), password=s.validated_data["password"])
         if not user:
             return Response({"detail": "Email or password is incorrect."}, status=400)
+        token, _ = Token.objects.get_or_create(user=user)
+        transaction.on_commit(lambda: send_login_alert_email(user), robust=True)
+        return Response({"token": token.key, "user": user_payload(user)})
+
+
+class GoogleLoginView(APIView):
+    permission_classes = [AllowAny]
+    throttle_scope = "login"
+
+    def post(self, request):
+        if not settings.GOOGLE_CLIENT_ID:
+            return Response(
+                {"detail": "Google sign-in is not configured on this server."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        serializer = GoogleLoginSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            google_user = id_token.verify_oauth2_token(
+                serializer.validated_data["credential"],
+                GoogleAuthRequest(),
+                settings.GOOGLE_CLIENT_ID,
+            )
+        except (ValueError, GoogleAuthError):
+            return Response(
+                {"detail": "Google sign-in could not be verified."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        email = (google_user.get("email") or "").strip().lower()
+        if not email or not google_user.get("sub") or google_user.get("email_verified") is not True:
+            return Response(
+                {"detail": "Google must provide a verified email address."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        user = User.objects.filter(email__iexact=email).first()
+        if user is None:
+            name = (google_user.get("name") or email.split("@", 1)[0]).strip()[:120]
+            try:
+                with transaction.atomic():
+                    user = User.objects.create_user(
+                        email=email,
+                        password=None,
+                        name=name,
+                        email_verified=True,
+                        email_verified_at=timezone.now(),
+                    )
+            except IntegrityError:
+                user = User.objects.get(email__iexact=email)
+
+        if not user.is_active:
+            return Response(
+                {"detail": "This account is inactive."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        if not user.email_verified:
+            user.email_verified = True
+            user.email_verified_at = timezone.now()
+            user.save(update_fields=["email_verified", "email_verified_at"])
+
         token, _ = Token.objects.get_or_create(user=user)
         transaction.on_commit(lambda: send_login_alert_email(user), robust=True)
         return Response({"token": token.key, "user": user_payload(user)})
