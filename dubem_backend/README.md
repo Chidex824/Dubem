@@ -76,7 +76,7 @@ Feature code is grouped under `src/features/auth`, `src/features/seeker`,
 applications, profile, and analytics. Public jobs remain available to everyone.
 
 ## Admin and email verification
-Open the React admin dashboard on the frontend at `http://localhost:5173/admin` (or `http://127.0.0.1:5173/admin`). It uses the authenticated `/api/admin/` endpoints; Django remains the source of truth. The separate Django admin site is at `http://localhost:8000/admin/`. Set `VITE_API_URL` to the backend origin and, if needed, `VITE_DJANGO_ADMIN_URL` to its admin URL. For production, the frontend host must serve its SPA entry point for client-side routes such as `/admin`.
+Open the React admin dashboard on the frontend at `http://localhost:5173/admin` (or `http://127.0.0.1:5173/admin`). It uses authenticated `/api/admin/` endpoints to review full submissions, approve or reject them, and view analytics; Django remains the source of truth. Approval publishes a listing to the public site and returns the WhatsApp delivery status. The separate Django admin site is at `http://localhost:8000/admin/`. Set `VITE_API_URL` to the backend origin and, if needed, `VITE_DJANGO_ADMIN_URL` to its admin URL. For production, the frontend host must serve its SPA entry point for client-side routes such as `/admin`.
 
 For the Vercel frontend, set `VITE_API_URL` to the public HTTPS origin of the deployed Django backend (do not include `/api`) and redeploy. Never use `localhost` as the production API URL.
 
@@ -102,7 +102,7 @@ New seeker and organization accounts are signed in immediately, but their email 
 | POST `/api/events/` `{slug,type:view\|apply_click,source}` | anyone | analytics |
 | POST `/api/auth/signup/` `login/` `google/` `logout/` `resend/` `password-reset/` `password-reset/confirm/` · GET/PATCH/DELETE `/api/auth/me/` · GET/PUT/DELETE `/api/auth/profile-cv/` and GET `/api/auth/profile-cv/file/` | | accounts |
 | GET `/api/auth/verify/?token=` | email link | verifies, redirects to `/signup?status=verified\|expired` |
-| GET `/api/admin/queue/` · POST `/api/admin/jobs/<slug>/approve\|reject/` | admin | moderation (reject needs `reason`) |
+| GET `/api/admin/queue/` · POST `/api/admin/jobs/<slug>/approve\|reject/` | admin | moderation (reject needs `reason`); approval returns `distribution.whatsapp` (`ok`, `skipped`, or `failed`) |
 | GET `/api/admin/analytics/?days=` · `/api/admin/orgs/` · POST `/api/admin/orgs/<slug>/verify\|unverify\|suspend\|unsuspend/` | admin | analytics, org verification |
 
 Auth header: `Authorization: Token <token>` (returned by signup/login).
@@ -114,7 +114,7 @@ Auth header: `Authorization: Token <token>` (returned by signup/login).
 0 3 * * *     python manage.py purge_unverified
 ```
 `python manage.py whatsapp_digest --days 1` prints a copy-paste digest (manual fallback).
-Set `WHATSAPP_WEBHOOK_URL` to auto-post on approval; failures are logged in `DistributionLog` and never block a listing.
+Set `WHATSAPP_WEBHOOK_URL` to auto-post on approval; organizations must request WhatsApp sharing for the listing. Failures are logged in `DistributionLog` and never block publication on the website. Telegram posting is not implemented.
 
 ## Not built yet (PRD phase 2b/3)
 Telegram post, per-org distribution settings, report review screen (reports are in Django admin), logo upload.

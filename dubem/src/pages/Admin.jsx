@@ -25,6 +25,7 @@ export default function Admin() {
   const [busySlug, setBusySlug] = useState("");
   const [rejectingSlug, setRejectingSlug] = useState("");
   const [rejectReason, setRejectReason] = useState("");
+  const [notice, setNotice] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -50,9 +51,23 @@ export default function Admin() {
 
   async function approve(slug) {
     setError("");
+    setNotice(null);
     setBusySlug(slug);
     try {
-      await approveListing(slug);
+      const result = await approveListing(slug);
+      const channelStatus = result?.distribution?.whatsapp;
+      const shareRequested = queue.find((listing) => listing.slug === slug)?.shareWhatsapp;
+      if (channelStatus === "ok") {
+        setNotice({ type: "ok", message: "Listing approved and published on the site and WhatsApp channel." });
+      } else if (channelStatus === "skipped" && !shareRequested) {
+        setNotice({ type: "info", message: "Listing is live on the site. WhatsApp sharing was not requested." });
+      } else if (channelStatus === "skipped") {
+        setNotice({ type: "warn", message: "Listing is live on the site, but WhatsApp was skipped. Check the backend webhook configuration." });
+      } else if (channelStatus === "failed") {
+        setNotice({ type: "warn", message: "Listing is live on the site, but WhatsApp delivery failed. Check the backend distribution log and webhook." });
+      } else {
+        setNotice({ type: "info", message: "Listing was approved and is live on the site. The backend did not return a WhatsApp delivery status." });
+      }
       setQueue((current) => current.filter((listing) => listing.slug !== slug));
       setAnalytics((current) => current ? {
         ...current,
@@ -78,9 +93,11 @@ export default function Admin() {
     }
 
     setError("");
+    setNotice(null);
     setBusySlug(slug);
     try {
       await rejectListing(slug, reason);
+      setNotice({ type: "ok", message: "Listing rejected. The organization will receive the reason." });
       setQueue((current) => current.filter((listing) => listing.slug !== slug));
       setAnalytics((current) => current ? {
         ...current,
@@ -137,6 +154,7 @@ export default function Admin() {
       </div>
 
       {error && <div className="banner banner-bad" role="alert"><div>{error}</div></div>}
+      {notice && <div className={`banner banner-${notice.type}`} role={notice.type === "warn" ? "alert" : "status"}><div>{notice.message}</div></div>}
       {loading && <p className="note" role="status">Loading dashboard data...</p>}
 
       {!loading && analytics && (
@@ -228,6 +246,25 @@ export default function Admin() {
                 <td>
                   <div className="t">{listing.title}</div>
                   <div className="s">{[listing.type, listing.city, listing.country].filter(Boolean).join(" · ")}</div>
+                  <details style={{ marginTop: 8 }}>
+                    <summary style={{ cursor: "pointer", color: "var(--blue-600)", fontWeight: 600 }}>Review full posting</summary>
+                    <div className="card" style={{ marginTop: 8, padding: 12 }}>
+                      <p>{listing.summary}</p>
+                      <p><b>Work mode:</b> {listing.mode} · <b>Employment:</b> {listing.employmentType || "Not specified"}</p>
+                      <p><b>Pay:</b> {listing.pay || "Not specified"} · <b>Closes:</b> {listing.closesAt || "Not specified"}</p>
+                      <p><b>Application:</b> {listing.applicationMethod === "in_app" ? "Apply on Dubem" : "External"}{listing.applyUrl ? ` — ${listing.applyUrl}` : ""}</p>
+                      <p><b>WhatsApp sharing:</b> {listing.shareWhatsapp ? "Requested" : "Not requested"}</p>
+                      {listing.responsibilities?.length > 0 && (
+                        <div><b>Responsibilities</b><ul>{listing.responsibilities.map((item, index) => <li key={`${index}-${String(item)}`}>{String(item)}</li>)}</ul></div>
+                      )}
+                      {listing.requirements?.length > 0 && (
+                        <div><b>Requirements</b><ul>{listing.requirements.map((item, index) => <li key={`${index}-${String(item)}`}>{String(item)}</li>)}</ul></div>
+                      )}
+                      {listing.details && Object.keys(listing.details).length > 0 && (
+                        <p><b>Additional details:</b> {Object.entries(listing.details).map(([key, value]) => `${key}: ${JSON.stringify(value)}`).join(" · ")}</p>
+                      )}
+                    </div>
+                  </details>
                 </td>
                 <td>{listing.org}<div className="s">{listing.orgEmail}</div></td>
                 <td>{new Date(listing.createdAt).toLocaleDateString()}</td>

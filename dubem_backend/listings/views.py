@@ -371,7 +371,14 @@ class AdminApprove(APIView):
         if not was_live:
             distribute(listing)  # swallows its own errors: the listing is already live
             transaction.on_commit(lambda: send_listing_approved(listing), robust=True)
-        return Response(OwnerListingSerializer(listing).data)
+        response_data = OwnerListingSerializer(listing).data
+        response_data["distribution"] = {
+            "whatsapp": listing.distribution.filter(platform="whatsapp")
+            .order_by("-created_at")
+            .values_list("status", flat=True)
+            .first()
+        }
+        return Response(response_data)
 
 
 class AdminReject(APIView):

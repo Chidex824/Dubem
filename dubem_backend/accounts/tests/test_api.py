@@ -353,6 +353,7 @@ class PostingAndModerationTests(Base):
         self.assertEqual(mail.outbox[-1].subject, "Your listing is live: Data Analyst")
         self.assertIsNotNone(r.data["postedAt"])
         self.assertEqual(DistributionLog.objects.get().status, "skipped")  # no webhook configured
+        self.assertEqual(r.data["distribution"]["whatsapp"], "skipped")
         self.client.force_authenticate(None)
         self.assertEqual(self.client.get("/api/jobs/").data["count"], 1)
 
