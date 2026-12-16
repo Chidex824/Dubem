@@ -14,13 +14,14 @@ const JOB_LINKS = [
 const LINKS = [["/courses", "Courses"]];
 
 export default function SiteHeader() {
-  const { user, role, signOut } = useAuth();
+  const { user, role, signOut, loading } = useAuth();
   const headerRef = useRef(null);
   const location = useLocation();
   const [menuState, setMenuState] = useState({ name: null, pathname: location.pathname });
   const open = menuState.pathname === location.pathname ? menuState.name : null;
   const isJobsPage = ["/opportunities", "/jobs", "/internships", "/fellowships"]
     .includes(location.pathname);
+  const showBrowseLinks = !loading && role !== "org";
 
   const initials = user ? user.name.split(" ").map((w) => w[0]).slice(0, 2).join("") : "";
   const setOpen = useCallback((name) => {
@@ -44,27 +45,29 @@ export default function SiteHeader() {
       <div className="nav">
         <Link className="logo" to="/"><i>D</i>Dubem</Link>
 
-        <nav className="nav-links" aria-label="Main">
-          <div className="nav-job-menu">
-            <button
-              className={isJobsPage ? "nav-job-trigger active" : "nav-job-trigger"}
-              type="button"
-              aria-haspopup="true"
-              aria-expanded={open === "jobs"}
-              onClick={() => toggle("jobs")}
-            >
-              Jobs <Icon name="chev" small />
-            </button>
-            {open === "jobs" && (
-              <div className="nav-job-dropdown">
-                {JOB_LINKS.map(([to, label]) => (
-                  <NavLink key={to} to={to}>{label}</NavLink>
-                ))}
-              </div>
-            )}
-          </div>
-          {LINKS.map(([to, label]) => <NavLink key={to} to={to}>{label}</NavLink>)}
-        </nav>
+        {showBrowseLinks && (
+          <nav className="nav-links" aria-label="Main">
+            <div className="nav-job-menu">
+              <button
+                className={isJobsPage ? "nav-job-trigger active" : "nav-job-trigger"}
+                type="button"
+                aria-haspopup="true"
+                aria-expanded={open === "jobs"}
+                onClick={() => toggle("jobs")}
+              >
+                Jobs <Icon name="chev" small />
+              </button>
+              {open === "jobs" && (
+                <div className="nav-job-dropdown">
+                  {JOB_LINKS.map(([to, label]) => (
+                    <NavLink key={to} to={to}>{label}</NavLink>
+                  ))}
+                </div>
+              )}
+            </div>
+            {LINKS.map(([to, label]) => <NavLink key={to} to={to}>{label}</NavLink>)}
+          </nav>
+        )}
 
         <div className="nav-actions">
           {role === "guest" && (
@@ -99,15 +102,17 @@ export default function SiteHeader() {
       </div>
 
       <div className={open === "sheet" ? "msheet open" : "msheet"}>
-        <div className="ms-links">
-          <span className="ms-section-label">Jobs</span>
-          {JOB_LINKS.map(([to, label]) => (
-            <NavLink key={to} to={to}>{label}<Icon name="chev" small /></NavLink>
-          ))}
-          {LINKS.map(([to, label]) => (
-            <NavLink key={to} to={to}>{label}<Icon name="chev" small /></NavLink>
-          ))}
-        </div>
+        {showBrowseLinks && (
+          <div className="ms-links">
+            <span className="ms-section-label">Jobs</span>
+            {JOB_LINKS.map(([to, label]) => (
+              <NavLink key={to} to={to}>{label}<Icon name="chev" small /></NavLink>
+            ))}
+            {LINKS.map(([to, label]) => (
+              <NavLink key={to} to={to}>{label}<Icon name="chev" small /></NavLink>
+            ))}
+          </div>
+        )}
         <div className="ms-acct">
           {role === "guest" ? (
             <>
