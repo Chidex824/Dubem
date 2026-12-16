@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import Field from "../components/Field.jsx";
-import { requestPasswordReset } from "../api/client.js";
+import Field from "../../../components/Field.jsx";
+import { requestPasswordReset } from "../../../api/client.js";
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState("");

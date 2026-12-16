@@ -1,13 +1,13 @@
 import { Link, useSearchParams } from "react-router-dom";
-import Icon from "../components/Icon.jsx";
-import EmailVerificationNotice from "../components/EmailVerificationNotice.jsx";
-import { useAuth } from "../auth/AuthContext.jsx";
+import Icon from "../../../components/Icon.jsx";
+import EmailVerificationNotice from "../../../components/EmailVerificationNotice.jsx";
+import { useAuth } from "../../../auth/AuthContext.jsx";
 
 export default function VerifyEmail() {
   const [params] = useSearchParams();
   const { user } = useAuth();
   const status = params.get("status");               // ?status=verified or ?status=expired
-  const continueTo = user?.role === "org" ? "/post" : user?.role === "seeker" ? "/account" : "/login";
+  const continueTo = user?.role === "org" ? "/organization/listings" : user?.role === "seeker" ? "/account/applications" : "/login";
 
   return (
     <section className="panel pad">

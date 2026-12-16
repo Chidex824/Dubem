@@ -38,21 +38,42 @@ OAuth consent screen, Google may require app verification for Gmail scopes; test
 tokens can expire, so complete the consent-screen publishing steps before production use.
 
 The application form accepts a required PDF/DOC/DOCX CV (maximum 5 MB), an optional cover note,
-and an optional cover-note document. Files are stored under the private backend `MEDIA_ROOT` and
-served only through authenticated, permission-checked download endpoints. The default local
-storage is for development; configure private persistent object storage before production.
+and an optional cover-note document. Application files use local `MEDIA_ROOT` in development and
+the private Neon bucket when its credentials are configured. They are served only through
+authenticated, permission-checked download endpoints.
+
+Seeker profile CVs and application uploads use the private `dubem-private-files` Neon Object Storage bucket. Configure
+`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT_URL_S3`, `AWS_REGION`, and
+`AWS_S3_BUCKET` on the Django service. These are server-only secrets/configuration. Profile CV
+uploads accept PDF/DOC/DOCX files up to 5 MB and can only be viewed by their owning seeker.
 
 ## Connect the React app
 Copy `frontend-swap/jobs.js` over `src/api/jobs.js` and set `VITE_API_URL=http://localhost:8000`. Nothing else changes.
 
-## Google Cloud Run
-The Django API can run as a public Cloud Run service while account data remains in Django. Deploy from `dubem_backend` with the Google Cloud CLI:
-```bash
-gcloud run deploy dubem-api --source . --region YOUR_REGION --port 8080 --allow-unauthenticated
-```
-Before deploying, configure these Cloud Run environment variables: `DEBUG=0`, `ALLOWED_HOSTS=.run.app`, `FRONTEND_URL=https://dubem-iota.vercel.app`, `CORS_ORIGINS=https://dubem-iota.vercel.app`, and `DEFAULT_FROM_EMAIL` set to the Gmail account or authorized send-as address. Store `SECRET_KEY`, Neon `DATABASE_URL` (include `sslmode=require`), `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REFRESH_TOKEN` in Google Secret Manager; set `GOOGLE_CLIENT_ID` as a Cloud Run environment variable. Grant the Cloud Run service identity Secret Manager Secret Accessor for those secrets. Do not put secret values in frontend or source control. Without Gmail API credentials, Django prints messages to the console and emails will not reach users.
+## Render deployment
+Create a Render Web Service from this repository using Docker. Set the **Root Directory** to
+`dubem_backend` and the Dockerfile path to `Dockerfile`. The container starts Django and applies
+database migrations when Render starts it.
 
-After deployment, set Vercel's `VITE_API_URL` to the Cloud Run HTTPS origin (origin only, no `/api`) and redeploy the frontend. The backend CORS origin and email `FRONTEND_URL` must match the frontend URL above. Cloud Run resources may incur charges; review the Google Cloud pricing and billing settings before deployment.
+Set these Render environment variables:
+`DEBUG=0`, `SECRET_KEY`, `ALLOWED_HOSTS=<your-service>.onrender.com`,
+`FRONTEND_URL=https://dubem-iota.vercel.app`,
+`CORS_ORIGINS=https://dubem-iota.vercel.app`, and Neon `DATABASE_URL` with SSL enabled.
+For private profile and application CV storage, also set `AWS_ACCESS_KEY_ID`,
+`AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT_URL_S3`, `AWS_REGION=us-east-2`, and
+`AWS_S3_BUCKET=dubem-private-files`. Keep the S3 credentials in Render's environment settings,
+not in the frontend or source control. Set `GOOGLE_CLIENT_ID` for Google sign-in; Gmail API
+delivery additionally requires `GOOGLE_CLIENT_SECRET` and `GOOGLE_REFRESH_TOKEN`.
+
+After deployment, set Vercel's `VITE_API_URL` to the Render HTTPS origin (origin only, no `/api`)
+and redeploy the frontend. The backend CORS origin and email `FRONTEND_URL` must match the
+frontend URL above.
+
+## Frontend feature areas
+Feature code is grouped under `src/features/auth`, `src/features/seeker`,
+`src/features/organizations`, and `src/features/jobs`. The `/account/*` pages are seeker-only;
+`/organization/*` pages use APIs scoped to the signed-in organization's own listings,
+applications, profile, and analytics. Public jobs remain available to everyone.
 
 ## Admin and email verification
 Open the React admin dashboard on the frontend at `http://localhost:5173/admin` (or `http://127.0.0.1:5173/admin`). It uses the authenticated `/api/admin/` endpoints; Django remains the source of truth. The separate Django admin site is at `http://localhost:8000/admin/`. Set `VITE_API_URL` to the backend origin and, if needed, `VITE_DJANGO_ADMIN_URL` to its admin URL. For production, the frontend host must serve its SPA entry point for client-side routes such as `/admin`.
@@ -79,7 +100,7 @@ New seeker and organization accounts are signed in immediately, but their email 
 | GET/POST `/api/alerts/` · PATCH/DELETE `/api/alerts/<id>/` | verified user | saved-search alerts |
 | GET `/api/alerts/unsubscribe/<token>/` | anyone | one-click unsubscribe |
 | POST `/api/events/` `{slug,type:view\|apply_click,source}` | anyone | analytics |
-| POST `/api/auth/signup/` `login/` `google/` `logout/` `resend/` `password-reset/` `password-reset/confirm/` · GET/PATCH/DELETE `/api/auth/me/` | | accounts |
+| POST `/api/auth/signup/` `login/` `google/` `logout/` `resend/` `password-reset/` `password-reset/confirm/` · GET/PATCH/DELETE `/api/auth/me/` · GET/PUT/DELETE `/api/auth/profile-cv/` and GET `/api/auth/profile-cv/file/` | | accounts |
 | GET `/api/auth/verify/?token=` | email link | verifies, redirects to `/signup?status=verified\|expired` |
 | GET `/api/admin/queue/` · POST `/api/admin/jobs/<slug>/approve\|reject/` | admin | moderation (reject needs `reason`) |
 | GET `/api/admin/analytics/?days=` · `/api/admin/orgs/` · POST `/api/admin/orgs/<slug>/verify\|unverify\|suspend\|unsuspend/` | admin | analytics, org verification |

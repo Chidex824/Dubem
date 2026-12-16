@@ -1,6 +1,6 @@
 import useJobFilters from "../hooks/useJobFilters.jsx";
 import JobBoard from "../components/JobBoard.jsx";
-import Icon from "../components/Icon.jsx";
+import Icon from "../../../components/Icon.jsx";
 
 const REGIONS = ["Africa", "Remote-Global", "Europe", "North America", "Asia"];
 

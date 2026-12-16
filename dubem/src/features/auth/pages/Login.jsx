@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import Field from "../components/Field.jsx";
-import GoogleSignInButton from "../components/GoogleSignInButton.jsx";
-import { googleLogin, login as loginRequest } from "../api/client.js";
-import { useAuth } from "../auth/AuthContext.jsx";
+import Field from "../../../components/Field.jsx";
+import GoogleSignInButton from "../../../components/GoogleSignInButton.jsx";
+import { googleLogin, login as loginRequest } from "../../../api/client.js";
+import { useAuth } from "../../../auth/AuthContext.jsx";
 
-const HOME_FOR = { seeker: "/account", org: "/post", admin: "/admin" };
+const HOME_FOR = { seeker: "/account/applications", org: "/organization/listings", admin: "/admin" };
 
 export default function Login() {
   const { signIn } = useAuth();

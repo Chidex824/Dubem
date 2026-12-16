@@ -1,28 +1,32 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { NavLink, Link, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.jsx";
 import Icon from "../components/Icon.jsx";
 import AccountMenu from "./AccountMenu.jsx";
 
-const LINKS = [
+const JOB_LINKS = [
   ["/opportunities", "Opportunities"],
   ["/jobs", "Jobs"],
   ["/internships", "Internships"],
   ["/fellowships", "Fellowships"],
-  ["/courses", "Courses"],
-  ["/for-organizations", "For organizations"],
 ];
+
+const LINKS = [["/courses", "Courses"]];
 
 export default function SiteHeader() {
   const { user, role, signOut } = useAuth();
-  const [open, setOpen] = useState(null);
   const headerRef = useRef(null);
   const location = useLocation();
+  const [menuState, setMenuState] = useState({ name: null, pathname: location.pathname });
+  const open = menuState.pathname === location.pathname ? menuState.name : null;
+  const isJobsPage = ["/opportunities", "/jobs", "/internships", "/fellowships"]
+    .includes(location.pathname);
 
   const initials = user ? user.name.split(" ").map((w) => w[0]).slice(0, 2).join("") : "";
+  const setOpen = useCallback((name) => {
+    setMenuState({ name, pathname: location.pathname });
+  }, [location.pathname]);
   const toggle = (which) => setOpen(open === which ? null : which);
-
-  useEffect(() => setOpen(null), [location.pathname]);
 
   useEffect(() => {
     const onKey = (e) => e.key === "Escape" && setOpen(null);
@@ -33,7 +37,7 @@ export default function SiteHeader() {
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("mousedown", onClick);
     };
-  }, []);
+  }, [setOpen]);
 
   return (
     <header className="navwrap" ref={headerRef}>
@@ -41,6 +45,24 @@ export default function SiteHeader() {
         <Link className="logo" to="/"><i>D</i>Dubem</Link>
 
         <nav className="nav-links" aria-label="Main">
+          <div className="nav-job-menu">
+            <button
+              className={isJobsPage ? "nav-job-trigger active" : "nav-job-trigger"}
+              type="button"
+              aria-haspopup="true"
+              aria-expanded={open === "jobs"}
+              onClick={() => toggle("jobs")}
+            >
+              Jobs <Icon name="chev" small />
+            </button>
+            {open === "jobs" && (
+              <div className="nav-job-dropdown">
+                {JOB_LINKS.map(([to, label]) => (
+                  <NavLink key={to} to={to}>{label}</NavLink>
+                ))}
+              </div>
+            )}
+          </div>
           {LINKS.map(([to, label]) => <NavLink key={to} to={to}>{label}</NavLink>)}
         </nav>
 
@@ -53,7 +75,7 @@ export default function SiteHeader() {
           )}
 
           {role === "org" && (
-            <Link className="btn btn-ghost btn-sm" to="/post"><Icon name="plus" small />Post</Link>
+            <Link className="btn btn-ghost btn-sm" to="/organization/listings#post-form"><Icon name="plus" small />Post</Link>
           )}
 
           {user && (
@@ -78,6 +100,10 @@ export default function SiteHeader() {
 
       <div className={open === "sheet" ? "msheet open" : "msheet"}>
         <div className="ms-links">
+          <span className="ms-section-label">Jobs</span>
+          {JOB_LINKS.map(([to, label]) => (
+            <NavLink key={to} to={to}>{label}<Icon name="chev" small /></NavLink>
+          ))}
           {LINKS.map(([to, label]) => (
             <NavLink key={to} to={to}>{label}<Icon name="chev" small /></NavLink>
           ))}

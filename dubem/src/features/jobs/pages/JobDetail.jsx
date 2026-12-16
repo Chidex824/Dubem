@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
-import { getJob } from "../api/Jobs.js";
-import { applyToJob, track } from "../api/client.js";
-import { useAuth } from "../auth/AuthContext.jsx";
+import { getJob } from "../../../api/Jobs.js";
+import { applyToJob, track } from "../../../api/client.js";
+import { useAuth } from "../../../auth/AuthContext.jsx";
 
 export default function JobDetail() {
   const { slug } = useParams();
@@ -168,7 +168,7 @@ export default function JobDetail() {
 
           <aside className="meta-box">
             <div><strong>Location:</strong> {job.location}</div>
-            <div><strong>Pay:</strong> {job.pay || "Not stated" || "Stated"}</div>
+            <div><strong>Pay:</strong> {job.pay || "Not stated"}</div>
             <div><strong>Closing:</strong> {job.closesAt ? new Date(job.closesAt).toLocaleDateString() : "Not stated"}</div>
             <div><strong>Posted:</strong> {job.when || "Recently"}</div>
           </aside>

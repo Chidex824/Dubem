@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { getJobs } from "../api/Jobs.js";
+import { getJobs } from "../../../api/Jobs.js";
 
 export default function useJobFilters(type) {
   const [params, setParams] = useSearchParams();

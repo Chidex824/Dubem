@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import Field from "../components/Field.jsx";
-import { resetPassword } from "../api/client.js";
+import Field from "../../../components/Field.jsx";
+import { resetPassword } from "../../../api/client.js";
 
 export default function ResetPassword() {
   const [params] = useSearchParams();

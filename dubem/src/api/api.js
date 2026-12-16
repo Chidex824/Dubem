@@ -1,6 +1,6 @@
 import axios from "axios";
 
-const API = axios.create({ baseURL: "http://localhost:8000/api" });
+const API = axios.create({ baseURL: "https://www.dubem-iota.vercel.app/api" });
 
 export const fetchJobs = () => API.get("/jobs/");
 export const fetchJobById = (id) => API.get(`/jobs/${id}/`);

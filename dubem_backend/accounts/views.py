@@ -1,24 +1,34 @@
+import logging
+import mimetypes
+import uuid
+from pathlib import Path
+
+from botocore.exceptions import BotoCoreError, ClientError
 from django.conf import settings
 from django.contrib.auth import authenticate, password_validation
 from django.core import signing
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
-from django.http import HttpResponseRedirect
+from django.http import FileResponse, Http404, HttpResponseRedirect
 from django.utils import timezone
+from django.utils.text import get_valid_filename
+from django.utils.http import content_disposition_header
 from django.utils.text import slugify
 from google.auth.exceptions import GoogleAuthError
 from google.auth.transport.requests import Request as GoogleAuthRequest
 from google.oauth2 import id_token
 from rest_framework import status
 from rest_framework.authtoken.models import Token
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from listings.models import Organization
+from listings.models import Organization, validate_application_file
 
 from .emails import send_login_alert_email, send_reset_email, send_verification_email
 from .models import User
+from .storage import StorageNotConfigured, get_profile_file_storage
 from .serializers import (
     GoogleLoginSerializer,
     LoginSerializer,
@@ -27,6 +37,8 @@ from .serializers import (
     user_payload,
 )
 from .tokens import read_reset_token, read_verify_token
+
+log = logging.getLogger(__name__)
 
 
 def _unique_org_slug(name):
@@ -96,6 +108,134 @@ class ResendView(APIView):
         if user:
             send_verification_email(user, request)
         return Response({"detail": "If that account needs verifying, a new email is on its way."})
+
+
+class ProfileCVView(APIView):
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def _ensure_seeker(self, request):
+        if request.user.is_staff or request.user.account_type != User.SEEKER:
+            return Response({"detail": "Only seeker accounts can manage a profile CV."}, status=403)
+        return None
+
+    def get(self, request):
+        denied = self._ensure_seeker(request)
+        if denied:
+            return denied
+        user = request.user
+        return Response({
+            "hasCv": bool(user.profile_cv_key),
+            "filename": user.profile_cv_filename,
+            "uploadedAt": user.profile_cv_uploaded_at,
+        })
+
+    def put(self, request):
+        denied = self._ensure_seeker(request)
+        if denied:
+            return denied
+
+        upload = request.FILES.get("cv_file")
+        if not upload:
+            return Response({"cv_file": "Choose a CV file to upload."}, status=400)
+        try:
+            validate_application_file(upload)
+        except DjangoValidationError as exc:
+            return Response({"cv_file": exc.messages}, status=400)
+
+        try:
+            storage = get_profile_file_storage()
+        except StorageNotConfigured:
+            return Response({"detail": "Private CV storage is not configured on the server."}, status=503)
+
+        filename = get_valid_filename(Path(upload.name).name)[:255]
+        extension = Path(filename).suffix.lower()
+        key = f"profile-cvs/{request.user.pk}/{uuid.uuid4().hex}{extension}"
+        old_key = request.user.profile_cv_key
+        try:
+            storage.put_object(
+                Bucket=settings.AWS_S3_BUCKET,
+                Key=key,
+                Body=upload.file,
+                ContentType=mimetypes.guess_type(filename)[0] or "application/octet-stream",
+                ContentDisposition="attachment",
+            )
+            request.user.profile_cv_key = key
+            request.user.profile_cv_filename = filename
+            request.user.profile_cv_uploaded_at = timezone.now()
+            request.user.save(update_fields=["profile_cv_key", "profile_cv_filename", "profile_cv_uploaded_at"])
+        except (BotoCoreError, ClientError):
+            log.exception("Could not save profile CV for user %s", request.user.pk)
+            return Response({"detail": "Could not store your CV. Please try again."}, status=502)
+        except Exception:
+            try:
+                storage.delete_object(Bucket=settings.AWS_S3_BUCKET, Key=key)
+            except (BotoCoreError, ClientError):
+                log.exception("Could not clean up an incomplete profile CV upload for user %s", request.user.pk)
+            raise
+
+        if old_key:
+            try:
+                storage.delete_object(Bucket=settings.AWS_S3_BUCKET, Key=old_key)
+            except (BotoCoreError, ClientError):
+                log.exception("Could not remove the previous profile CV for user %s", request.user.pk)
+
+        return Response({
+            "hasCv": True,
+            "filename": request.user.profile_cv_filename,
+            "uploadedAt": request.user.profile_cv_uploaded_at,
+        })
+
+    def delete(self, request):
+        denied = self._ensure_seeker(request)
+        if denied:
+            return denied
+        user = request.user
+        old_key = user.profile_cv_key
+        if not old_key:
+            return Response(status=204)
+        try:
+            storage = get_profile_file_storage()
+        except StorageNotConfigured:
+            return Response({"detail": "Private CV storage is not configured on the server."}, status=503)
+        user.profile_cv_key = ""
+        user.profile_cv_filename = ""
+        user.profile_cv_uploaded_at = None
+        user.save(update_fields=["profile_cv_key", "profile_cv_filename", "profile_cv_uploaded_at"])
+        try:
+            storage.delete_object(Bucket=settings.AWS_S3_BUCKET, Key=old_key)
+        except (BotoCoreError, ClientError):
+            log.exception("Could not delete profile CV object for user %s", user.pk)
+            return Response({"detail": "CV record was removed, but the stored file could not be cleaned up."}, status=502)
+        return Response(status=204)
+
+
+class ProfileCVFileView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        user = request.user
+        if user.is_staff or user.account_type != User.SEEKER or not user.profile_cv_key:
+            raise Http404
+        try:
+            storage = get_profile_file_storage()
+            result = storage.get_object(Bucket=settings.AWS_S3_BUCKET, Key=user.profile_cv_key)
+        except StorageNotConfigured:
+            return Response({"detail": "Private CV storage is not configured on the server."}, status=503)
+        except ClientError as exc:
+            if exc.response.get("Error", {}).get("Code") in ("NoSuchKey", "NotFound"):
+                raise Http404
+            log.exception("Could not fetch profile CV for user %s", user.pk)
+            return Response({"detail": "Could not download your CV. Please try again."}, status=502)
+        except BotoCoreError:
+            log.exception("Could not fetch profile CV for user %s", user.pk)
+            return Response({"detail": "Could not download your CV. Please try again."}, status=502)
+
+        response = FileResponse(result["Body"], as_attachment=True, filename=user.profile_cv_filename)
+        response["X-Content-Type-Options"] = "nosniff"
+        response["Cache-Control"] = "private, no-store"
+        response["Content-Disposition"] = content_disposition_header(True, user.profile_cv_filename)
+        return response
 
 
 class LoginView(APIView):

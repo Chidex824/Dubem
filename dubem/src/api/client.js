@@ -79,10 +79,32 @@ export const googleLogin = (credential) => request("/auth/google/", { method: "P
   .then((r) => { setToken(r.token); return r; });
 export const logout = () => request("/auth/logout/", { method: "POST" }).catch(() => {}).finally(() => setToken(null));
 export const me = () => request("/auth/me/");
+export const updateMe = (data) => request("/auth/me/", { method: "PATCH", body: data });
 export const resendVerification = (email) => request("/auth/resend/", { method: "POST", body: { email }, auth: false });
 export const requestPasswordReset = (email) => request("/auth/password-reset/", { method: "POST", body: { email }, auth: false });
 export const resetPassword = (token, password) => request("/auth/password-reset/confirm/", { method: "POST", body: { token, password }, auth: false });
 export const deleteAccount = () => request("/auth/me/", { method: "DELETE" }).then(() => setToken(null));
+export const profileCv = () => request("/auth/profile-cv/");
+export const uploadProfileCv = (file) => {
+  const body = new FormData();
+  body.append("cv_file", file);
+  return request("/auth/profile-cv/", { method: "PUT", body });
+};
+export const deleteProfileCv = () => request("/auth/profile-cv/", { method: "DELETE" });
+
+export async function downloadProfileCv() {
+  const base = apiBase();
+  const token = getToken();
+  const res = await fetch(`${base}/api/auth/profile-cv/file/`, {
+    headers: token ? { Authorization: `Token ${token}` } : {},
+  });
+  if (!res.ok) {
+    let data = null;
+    try { data = await res.json(); } catch { /* empty or non-JSON response */ }
+    throw new Error(messageOf(data, res.status));
+  }
+  return res.blob();
+}
 
 // ---- board (public) ----
 export const reportListing = (slug, reason, note = "") => request(`/jobs/${slug}/report/`, { method: "POST", body: { reason, note } });
@@ -105,6 +127,7 @@ export const updateListing = (slug, d) => request(`/jobs/${slug}/`, { method: "P
 export const closeListing = (slug) => request(`/jobs/${slug}/close/`, { method: "POST" });
 export const myStats = (days = 7) => request(`/my/stats/?days=${days}`);
 export const myOrg = () => request("/orgs/me/");
+export const updateMyOrg = (data) => request("/orgs/me/", { method: "PATCH", body: data });
 export const applyToJob = (slug, formData) =>
   request(`/jobs/${encodeURIComponent(slug)}/apply/`, { method: "POST", body: formData });
 export const applications = () => request("/applications/");

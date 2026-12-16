@@ -1,9 +1,7 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
-import Icon from "./Icon.jsx";
+import Icon from "../../../components/Icon.jsx";
 
-export default function JobCard({ job }) {
-  const [saved, setSaved] = useState(false);
+export default function JobCard({ job, saved = false, onToggleSave, saveError = "" }) {
   const jobType = job.typeLabel || "Role";
   const jobMode = job.modeLabel || (typeof job.mode === "string" ? job.mode[0].toUpperCase() + job.mode.slice(1) : "");
   const extras = Array.isArray(job.extra) ? job.extra : [];
@@ -25,9 +23,11 @@ export default function JobCard({ job }) {
         </div>
       </div>
       <div className="job-side">
-        <button className="save" aria-label="Save job" aria-pressed={saved} onClick={() => setSaved(!saved)}>
+        <button className="save" type="button" aria-label={saved ? "Remove saved job" : "Save job"}
+          aria-pressed={saved} onClick={() => onToggleSave?.(job.slug)}>
           <Icon name="bookmark" />
         </button>
+        {saveError && <span className="note" role="status">{saveError}</span>}
         <span className="pay">{job.pay}</span>
         <span className="when">{job.when || "Recently"}</span>
       </div>

@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import Field from "../components/Field.jsx";
-import { signup as signupRequest } from "../api/client.js";
-import { useAuth } from "../auth/AuthContext.jsx";
+import Field from "../../../components/Field.jsx";
+import { signup as signupRequest } from "../../../api/client.js";
+import { useAuth } from "../../../auth/AuthContext.jsx";
 
 export default function Signup() {
   const [params] = useSearchParams();
@@ -41,7 +41,7 @@ export default function Signup() {
 
       const result = await signupRequest(payload);
       signIn(result.user, result.token);
-      navigate(result.user.role === "org" ? "/post" : "/account", { replace: true });
+      navigate(result.user.role === "org" ? "/organization/listings" : "/account/applications", { replace: true });
     } catch (err) {
       setError(err.message || "Could not create your account.");
     } finally {

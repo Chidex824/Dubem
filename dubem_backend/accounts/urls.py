@@ -9,6 +9,8 @@ urlpatterns = [
     path("me/", views.MeView.as_view()),
     path("verify/", views.VerifyView.as_view()),
     path("resend/", views.ResendView.as_view()),
+    path("profile-cv/", views.ProfileCVView.as_view()),
+    path("profile-cv/file/", views.ProfileCVFileView.as_view()),
     path("password-reset/", views.PasswordResetView.as_view()),
     path("password-reset/confirm/", views.PasswordResetConfirmView.as_view()),
 ]

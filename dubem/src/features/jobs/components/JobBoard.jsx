@@ -1,10 +1,12 @@
 import JobCard from "./JobCard.jsx";
+import useSavedJobs from "../hooks/useSavedJobs.js";
 
 const TYPES = [["job", "Jobs"], ["internship", "Internships"], ["fellowship", "Fellowships"], ["volunteer", "Volunteer"]];
 const MODES = [["remote", "Remote"], ["hybrid", "Hybrid"], ["onsite", "Onsite"]];
 
 export default function JobBoard({ filters }) {
   const { types, modes, shown, toggleInList, lockedType } = filters;
+  const saved = useSavedJobs();
 
   return (
     <div className="board">
@@ -40,7 +42,15 @@ export default function JobBoard({ filters }) {
               <p>Try removing a filter or searching for something broader.</p>
             </div>
           )}
-          {shown.map((j) => <JobCard key={j.slug} job={j} />)}
+          {shown.map((j) => (
+            <JobCard
+              key={j.slug}
+              job={j}
+              saved={saved.slugs.includes(j.slug)}
+              onToggleSave={saved.toggle}
+              saveError={saved.error}
+            />
+          ))}
         </div>
       </div>
     </div>

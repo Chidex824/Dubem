@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
-import Icon from "../components/Icon.jsx";
-import Field from "../components/Field.jsx";
-import EmailVerificationNotice from "../components/EmailVerificationNotice.jsx";
-import { useAuth } from "../auth/AuthContext.jsx";
+import Icon from "../../../components/Icon.jsx";
+import Field from "../../../components/Field.jsx";
+import EmailVerificationNotice from "../../../components/EmailVerificationNotice.jsx";
+import { useAuth } from "../../../auth/AuthContext.jsx";
 import {
   applications,
   downloadApplicationFile,
   myListings,
   postListing,
   updateApplicationStatus,
-} from "../api/client.js";
+} from "../../../api/client.js";
 
 const TYPES = ["Job", "Internship", "Fellowship", "Volunteer"];
 const MODES = ["Remote", "Hybrid", "Onsite"];
@@ -148,7 +148,7 @@ export default function Post() {
               : <span className="note">Organization verification pending</span>}
           </p>
 
-          <form className="form" onSubmit={submit}>
+          <form className="form" id="post-form" onSubmit={submit}>
             <div className="grid-2">
               <div className="field">
                 <label htmlFor="po-type">Type</label>

@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { getJobs } from "../api/Jobs.js";
-import JobCard from "../components/JobCard.jsx";
+import JobCard from "../features/jobs/components/JobCard.jsx";
+import useSavedJobs from "../features/jobs/hooks/useSavedJobs.js";
 import Icon from "../components/Icon.jsx";
 
 const REGIONS = ["Africa", "Remote-Global", "Europe", "North America", "Asia"];
 
 export default function Home() {
+  const saved = useSavedJobs();
   const navigate = useNavigate();
   const [q, setQ] = useState("");
   const [region, setRegion] = useState("");
@@ -90,7 +92,10 @@ export default function Home() {
           <Link to="/opportunities">See all</Link>
         </div>
         <div className="jobs">
-          {jobs.slice(0, 5).map((j) => <JobCard key={j.slug} job={j} />)}
+          {jobs.slice(0, 5).map((j) => (
+            <JobCard key={j.slug} job={j} saved={saved.slugs.includes(j.slug)}
+              onToggleSave={saved.toggle} saveError={saved.error} />
+          ))}
         </div>
       </div>
 
@@ -109,7 +114,7 @@ export default function Home() {
           <p>Follow Dubem on WhatsApp or Telegram, or create an account to get alerts for the searches you care about.</p>
         </div>
         <div className="acts">
-          <a className="btn btn-primary" href="https://whatsapp.com/channel/0029VaZYrKT9sBl66jn1nS24">WhatsApp channel</a>
+          <a className="btn btn-primary" href="#">WhatsApp channel</a>
           <a className="btn btn-ghost" href="#">Telegram</a>
           <Link className="btn btn-ghost" to="/signup"><Icon name="bell" small />Create alerts</Link>
         </div>

@@ -90,6 +90,16 @@ GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID", "").strip()
 GOOGLE_CLIENT_SECRET = env("GOOGLE_CLIENT_SECRET", "").strip()
 GOOGLE_REFRESH_TOKEN = env("GOOGLE_REFRESH_TOKEN", "").strip()
 GOOGLE_SENDER_EMAIL = env("GOOGLE_SENDER_EMAIL", "").strip()
+AWS_ACCESS_KEY_ID = env("AWS_ACCESS_KEY_ID", "").strip()
+AWS_SECRET_ACCESS_KEY = env("AWS_SECRET_ACCESS_KEY", "").strip()
+AWS_ENDPOINT_URL_S3 = env("AWS_ENDPOINT_URL_S3", "").strip()
+AWS_REGION = env("AWS_REGION", "").strip()
+AWS_S3_BUCKET = env("AWS_S3_BUCKET", "dubem-private-files").strip()
+if all((AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_ENDPOINT_URL_S3, AWS_REGION, AWS_S3_BUCKET)):
+    STORAGES = {
+        "default": {"BACKEND": "accounts.storage.NeonPrivateStorage"},
+        "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+    }
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL") or (
     f"Dubem <{GOOGLE_SENDER_EMAIL}>"
     if GOOGLE_SENDER_EMAIL
