@@ -19,11 +19,18 @@ class ListingSerializer(serializers.ModelSerializer):
     applyUrl = serializers.CharField(source="apply_url")
     isOpen = serializers.BooleanField(source="is_open")
     applicationMethod = serializers.CharField(source="application_method")
+    pay = serializers.SerializerMethodField()
+    payCurrency = serializers.CharField(source="pay_currency")
+
+    def get_pay(self, listing):
+        if listing.pay and listing.pay_currency:
+            return f"{listing.pay_currency} {listing.pay}"
+        return listing.pay
 
     class Meta:
         model = Listing
         fields = ["slug", "title", "org", "orgSlug", "verified", "type", "mode", "country", "city", "employmentType",
-                  "pay", "postedAt", "closesAt", "applyUrl", "summary", "responsibilities", "requirements",
+                  "pay", "payCurrency", "postedAt", "closesAt", "applyUrl", "summary", "responsibilities", "requirements",
                   "details", "isOpen", "applicationMethod"]
 
 
@@ -43,6 +50,9 @@ class OwnerListingSerializer(ListingSerializer):
 class ListingWriteSerializer(serializers.ModelSerializer):
     type = serializers.SlugRelatedField(source="posting_type", slug_field="slug", queryset=PostingType.objects.all())
     mode = serializers.ChoiceField(source="work_mode", choices=Listing.MODES)
+    payCurrency = serializers.RegexField(
+        r"^[A-Z]{3}$", source="pay_currency", max_length=3, required=False, allow_blank=True,
+    )
     applicationMethod = serializers.ChoiceField(
         source="application_method", choices=Listing.APPLICATION_METHODS, required=False,
     )
@@ -55,7 +65,7 @@ class ListingWriteSerializer(serializers.ModelSerializer):
     class Meta:
         model = Listing
         fields = ["title", "type", "mode", "country", "city", "employmentType", "pay", "closesAt",
-                  "applicationMethod", "applyUrl",
+                  "payCurrency", "applicationMethod", "applyUrl",
                   "description", "responsibilities", "requirements", "details", "shareWhatsapp"]
 
     def validate_applyUrl(self, v):
@@ -74,6 +84,12 @@ class ListingWriteSerializer(serializers.ModelSerializer):
     def validate(self, d):
         if d.get("work_mode") != "remote" and not d.get("country") and not self.partial:
             raise serializers.ValidationError({"country": "Country is required unless the role is fully remote."})
+        if "pay" in d and d.get("pay") and not d.get("pay_currency"):
+            country = d.get("country", getattr(self.instance, "country", ""))
+            if country in ("Remote", "Remote-Global"):
+                d["pay_currency"] = "USD"
+            else:
+                raise serializers.ValidationError({"payCurrency": "Choose a currency for the salary or stipend."})
         method = d.get("application_method", getattr(self.instance, "application_method", Listing.EXTERNAL))
         apply_url = d.get("apply_url", getattr(self.instance, "apply_url", ""))
         if method == Listing.EXTERNAL and not apply_url:

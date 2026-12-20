@@ -88,6 +88,7 @@ class Listing(models.Model):
     city = models.CharField(max_length=80, blank=True)
     employment_type = models.CharField(max_length=40, blank=True)
     pay = models.CharField(max_length=80, blank=True)
+    pay_currency = models.CharField(max_length=3, blank=True)
     summary = models.TextField()
     responsibilities = models.JSONField(default=list, blank=True)
     requirements = models.JSONField(default=list, blank=True)

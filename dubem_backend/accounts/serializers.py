@@ -11,6 +11,7 @@ def user_payload(user):
         "emailVerified": user.email_verified,
         "organization": {
             "name": org.name, "slug": org.slug, "verified": org.verified,
+            "country": org.country,
             "companyEmail": org.company_email,
             "companyEmailVerified": org.company_email_verified,
         } if org else None,

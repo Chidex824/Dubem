@@ -120,7 +120,7 @@ export const updateAlert = (id, d) => request(`/alerts/${id}/`, { method: "PATCH
 export const deleteAlert = (id) => request(`/alerts/${id}/`, { method: "DELETE" });
 
 // ---- organizations ----
-// d = {title,type,mode,country,city,employmentType,pay,closesAt,applyUrl,description,shareWhatsapp}
+// d = {title,type,mode,country,city,employmentType,pay,payCurrency,closesAt,applyUrl,description,shareWhatsapp}
 export const postListing = (d) => request("/jobs/", { method: "POST", body: d });
 export const myListings = () => request("/my/jobs/");
 export const updateListing = (slug, d) => request(`/jobs/${slug}/`, { method: "PATCH", body: d });

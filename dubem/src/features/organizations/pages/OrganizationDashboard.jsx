@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import countryToCurrency from "country-to-currency";
 import Icon from "../../../components/Icon.jsx";
 import Field from "../../../components/Field.jsx";
 import { useAuth } from "../../../auth/AuthContext.jsx";
@@ -12,7 +13,29 @@ import {
 
 const TYPES = ["Job", "Internship", "Fellowship", "Volunteer"];
 const MODES = ["Remote", "Hybrid", "Onsite"];
-const COUNTRIES = ["Remote-Global", "Nigeria", "Ghana", "Kenya", "United Kingdom"];
+const REGION_NAMES = new Intl.DisplayNames(["en"], { type: "region" });
+const COUNTRY_OPTIONS = Object.entries(countryToCurrency)
+  .map(([code, currency]) => ({ name: REGION_NAMES.of(code), currency }))
+  .filter(({ name, currency }) => name && currency && name.length !== 2)
+  .sort((a, b) => a.name.localeCompare(b.name));
+const CURRENCY_CODES = [...new Set(Object.values(countryToCurrency))].sort();
+const CURRENCY_OPTIONS = CURRENCY_CODES.map((currency) => {
+  const symbol = new Intl.NumberFormat("en", {
+    style: "currency",
+    currency,
+    currencyDisplay: "narrowSymbol",
+  }).formatToParts(0).find((part) => part.type === "currency")?.value;
+  return { code: currency, label: `${currency} (${symbol})` };
+});
+const COUNTRY_BY_NAME = new Map(COUNTRY_OPTIONS.map((country) => [country.name.toLowerCase(), country]));
+const COUNTRY_ALIASES = {
+  uk: "united kingdom",
+  "u.k.": "united kingdom",
+  usa: "united states",
+  "u.s.": "united states",
+  "united states of america": "united states",
+  uae: "united arab emirates",
+};
 const APPLICATION_STATUSES = [
   ["submitted", "Submitted"],
   ["under_review", "Under review"],
@@ -21,14 +44,33 @@ const APPLICATION_STATUSES = [
   ["hired", "Hired"],
 ];
 
-const blank = {
-  type: "Job", mode: "Remote", title: "", country: "Remote-Global", city: "",
-  pay: "", close: "", desc: "", link: "", applicationMethod: "external",
-};
+function normalizedCountryName(country) {
+  const normalized = String(country || "").trim().toLowerCase();
+  return COUNTRY_ALIASES[normalized] || normalized;
+}
+
+function currencyForCountry(country) {
+  if (country === "Remote-Global" || country === "Remote") return "USD";
+  return COUNTRY_BY_NAME.get(normalizedCountryName(country))?.currency || "";
+}
+
+function countryNameForOrganization(country) {
+  const normalized = normalizedCountryName(country);
+  return COUNTRY_BY_NAME.get(normalized)?.name || String(country || "").trim() || "Remote-Global";
+}
+
+function blankListingForm(organizationCountry = "") {
+  const country = countryNameForOrganization(organizationCountry);
+  return {
+    type: "Job", mode: "Remote", title: "", country, city: "",
+    pay: "", payCurrency: currencyForCountry(country), close: "", desc: "", link: "",
+    applicationMethod: "external",
+  };
+}
 
 export default function Post() {
   const { user } = useAuth();
-  const [form, setForm] = useState(blank);
+  const [form, setForm] = useState(() => blankListingForm(user?.organization?.country));
   const [whatsapp, setWhatsapp] = useState(true);
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -38,7 +80,24 @@ export default function Post() {
   const [dashboardError, setDashboardError] = useState("");
   const [dashboardLoading, setDashboardLoading] = useState(true);
 
-  const set = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+  const set = (e) => {
+    const { name, value } = e.target;
+    setForm((current) => ({
+      ...current,
+      [name]: value,
+      ...(name === "country" ? { payCurrency: currencyForCountry(value) } : {}),
+    }));
+  };
+
+  const companyCountry = user?.organization?.country?.trim() || "";
+  const countryOptions = [
+    { name: "Remote-Global", currency: "USD" },
+    ...COUNTRY_OPTIONS.filter(({ name }) => name !== "Remote-Global"),
+  ];
+  if (companyCountry && !countryOptions.some(({ name }) => name.toLowerCase() === companyCountry.toLowerCase())) {
+    countryOptions.push({ name: companyCountry, currency: "" });
+    countryOptions.sort((a, b) => a.name.localeCompare(b.name));
+  }
 
   useEffect(() => {
     let active = true;
@@ -74,6 +133,7 @@ export default function Post() {
         country: form.country === "Remote-Global" ? "Remote" : form.country,
         city: form.city.trim(),
         pay: form.pay.trim(),
+        payCurrency: form.pay.trim() ? form.payCurrency : "",
         closesAt: form.close || null,
         applicationMethod: form.applicationMethod,
         applyUrl: form.applicationMethod === "external" ? form.link.trim() : "",
@@ -126,7 +186,7 @@ export default function Post() {
             <b>{form.title || "Your listing"}</b> is in the moderation queue. We have emailed a receipt and will email you when it is approved.
           </p>
           <button className="btn btn-ghost" style={{ marginTop: 16 }}
-                  onClick={() => { setForm(blank); setSubmitted(false); setError(""); }}>
+                  onClick={() => { setForm(blankListingForm(user?.organization?.country)); setSubmitted(false); setError(""); }}>
             Post another
           </button>
         </div>
@@ -168,17 +228,34 @@ export default function Post() {
               <div className="field">
                 <label htmlFor="po-country">Country</label>
                 <select className="select" id="po-country" name="country" value={form.country} onChange={set}>
-                  {COUNTRIES.map((c) => <option key={c}>{c}</option>)}
+                  {countryOptions.map(({ name }) => <option key={name}>{name}</option>)}
                 </select>
               </div>
               <Field id="po-city" name="city" label="City or region" placeholder="Optional" value={form.city} onChange={set} />
             </div>
 
             <div className="grid-2">
-              <Field id="po-pay" name="pay" label="Salary or stipend" value={form.pay} onChange={set}
-                     hint="Listings with pay get more applications." />
-              <Field id="po-close" name="close" type="date" label="Closing date" value={form.close} onChange={set} />
+              <Field id="po-pay" name="pay" label="Salary or stipend amount" placeholder="e.g. 150,000 per month"
+                     value={form.pay} onChange={set} hint="Enter the amount; choose its currency separately." />
+              <div className="field">
+                <label htmlFor="po-pay-currency">Currency</label>
+                <select
+                  className="select"
+                  id="po-pay-currency"
+                  name="payCurrency"
+                  value={form.payCurrency}
+                  onChange={set}
+                  required={Boolean(form.pay.trim())}
+                >
+                  {!form.payCurrency && <option value="">Select a currency</option>}
+                  {CURRENCY_OPTIONS.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}
+                </select>
+                <small className="note">
+                  Defaults to the country’s currency; Remote-Global defaults to USD.
+                </small>
+              </div>
             </div>
+            <Field id="po-close" name="close" type="date" label="Closing date" value={form.close} onChange={set} />
 
             <div className="field">
               <label htmlFor="po-desc">Description</label>
@@ -222,7 +299,7 @@ export default function Post() {
             {error && <div className="banner banner-bad" role="alert"><div>{error}</div></div>}
 
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-              <button className="btn btn-primary" type="submit" disabled={submitting || !user?.organization?.companyEmailVerified}>
+              <button className="btn btn-primary" type="submit" disabled={submitting}>
                 {submitting ? "Submitting..." : "Submit for review"}
               </button>
             </div>

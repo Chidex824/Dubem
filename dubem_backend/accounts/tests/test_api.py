@@ -93,6 +93,7 @@ class AuthTests(Base):
         )
         self.assertEqual(r.data["user"]["role"], "org")
         self.assertEqual(r.data["user"]["organization"]["name"], "Co Ltd")
+        self.assertEqual(r.data["user"]["organization"]["country"], "Ghana")
         self.assertFalse(r.data["user"]["organization"]["verified"])
         org = Organization.objects.get(owner__email="hr@co.com")
         self.assertEqual(org.company_email, "careers@co.com")
@@ -277,7 +278,7 @@ class PublicBoardTests(Base):
     def test_response_shape_matches_frontend(self):
         self.org_with_listing(closes_at=timezone.localdate() + timedelta(days=5))
         j = self.client.get("/api/jobs/").data["results"][0]
-        for k in ("slug", "title", "org", "verified", "type", "mode", "country", "city", "employmentType", "pay",
+        for k in ("slug", "title", "org", "verified", "type", "mode", "country", "city", "employmentType", "pay", "payCurrency",
                   "postedAt", "closesAt", "applyUrl", "summary", "responsibilities", "requirements"):
             self.assertIn(k, j)
         self.assertEqual((j["type"], j["mode"], j["org"], j["verified"]), ("job", "hybrid", "Acme", True))
@@ -335,6 +336,33 @@ class PostingAndModerationTests(Base):
         self.org(verified_email=False)
         User.objects.filter(email="hr@co.com").update(email_verified=True)
         self.assertEqual(self.client.post("/api/jobs/", POST, format="json").status_code, 403)
+
+    def test_paid_postings_require_currency_and_global_remote_defaults_to_usd(self):
+        self.org()
+
+        missing_currency = self.client.post(
+            "/api/jobs/", {**POST, "pay": "500,000 per month"}, format="json",
+        )
+        self.assertEqual(missing_currency.status_code, 400)
+        self.assertIn("payCurrency", missing_currency.data)
+
+        local = self.client.post(
+            "/api/jobs/",
+            {**POST, "pay": "500,000 per month", "payCurrency": "GHS"},
+            format="json",
+        )
+        self.assertEqual(local.status_code, 201, local.data)
+        self.assertEqual(local.data["pay"], "GHS 500,000 per month")
+        self.assertEqual(local.data["payCurrency"], "GHS")
+
+        global_remote = self.client.post(
+            "/api/jobs/",
+            {**POST, "mode": "remote", "country": "Remote", "pay": "2,500 per month"},
+            format="json",
+        )
+        self.assertEqual(global_remote.status_code, 201, global_remote.data)
+        self.assertEqual(global_remote.data["pay"], "USD 2,500 per month")
+        self.assertEqual(global_remote.data["payCurrency"], "USD")
 
     def test_post_goes_to_queue_not_public(self):
         self.org()
