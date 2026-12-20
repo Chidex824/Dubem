@@ -1,30 +1,17 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { getToken, logout as apiLogout, me, setToken as persistToken } from "../api/client.js";
+import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore } from "react";
+import { getToken, logout as apiLogout, me, setToken as persistToken, subscribeToToken } from "../api/client.js";
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [token, setTokenState] = useState(null);
+  const token = useSyncExternalStore(subscribeToToken, getToken, () => null);
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [initialized, setInitialized] = useState(false);
 
   useEffect(() => {
-    const storedToken = getToken();
-    if (storedToken) setTokenState(storedToken);
-    else setLoading(false);
-    setInitialized(true);
-  }, []);
-
-  useEffect(() => {
-    if (!initialized) return undefined;
-    if (!token) {
-      setUser(null);
-      setLoading(false);
-      return;
-    }
+    if (!token) return undefined;
 
     let active = true;
     me()
@@ -37,7 +24,6 @@ export function AuthProvider({ children }) {
       .catch(() => {
         if (active) {
           persistToken(null);
-          setTokenState(null);
           setUser(null);
           setLoading(false);
         }
@@ -46,12 +32,11 @@ export function AuthProvider({ children }) {
     return () => {
       active = false;
     };
-  }, [initialized, token]);
+  }, [token]);
 
   const signIn = (nextUser, nextToken) => {
     if (nextToken) {
       persistToken(nextToken);
-      setTokenState(nextToken);
     }
     setUser(nextUser);
   };
@@ -69,15 +54,15 @@ export function AuthProvider({ children }) {
       // ignore server-side logout failure; clear client session anyway
     }
     persistToken(null);
-    setTokenState(null);
     setUser(null);
   };
 
+  const currentUser = token ? user : null;
   const value = {
-    user,
+    user: currentUser,
     token,
-    role: user?.role ?? "guest",
-    loading,
+    role: currentUser?.role ?? "guest",
+    loading: Boolean(token) && loading,
     signIn,
     signOut,
     refreshUser,

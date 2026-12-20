@@ -1,3 +1,5 @@
+import { API } from "./client.js";
+
 const initialsOf = (value = "") => {
   const parts = String(value).trim().split(/\s+/).filter(Boolean).slice(0, 2);
   return parts.map((part) => part[0]?.toUpperCase() || "").join("") || "DU";

@@ -1,10 +1,26 @@
 const configuredApi = process.env.NEXT_PUBLIC_API_URL?.trim();
-const API = configuredApi
+export const API = configuredApi
   ? configuredApi.replace(/\/+$/, "")
   : process.env.NODE_ENV === "development" ? "http://localhost:8000" : "";
 export const DJANGO_ADMIN_URL = process.env.NEXT_PUBLIC_DJANGO_ADMIN_URL?.trim()
   || (API ? `${API}/admin/` : "");
 const TOKEN_KEY = "dubem_token";
+const TOKEN_CHANGE_EVENT = "dubem:token-change";
+
+export function subscribeToToken(callback) {
+  if (typeof window === "undefined") return () => {};
+
+  const onStorage = (event) => {
+    if (event.key === TOKEN_KEY || event.key === null) callback();
+  };
+  window.addEventListener("storage", onStorage);
+  window.addEventListener(TOKEN_CHANGE_EVENT, callback);
+
+  return () => {
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener(TOKEN_CHANGE_EVENT, callback);
+  };
+}
 
 function apiBase() {
   if (!API) {
@@ -28,7 +44,10 @@ function apiBase() {
 }
 
 export const getToken = () => { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } };
-export const setToken = (t) => { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ } };
+export const setToken = (t) => {
+  try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ }
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(TOKEN_CHANGE_EVENT));
+};
 
 // Turns Django's error shapes ({detail}, {field: [..]}, or a list) into one readable message.
 function messageOf(data, status) {
