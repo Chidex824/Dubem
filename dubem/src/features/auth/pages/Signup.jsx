@@ -10,7 +10,7 @@ export default function Signup() {
   const navigate = useNavigate();
   const { signIn } = useAuth();
 
-  const [hiring, setHiring] = useState(false);
+  const [hiring, setHiring] = useState(params.get("role") === "hire");
   const [form, setForm] = useState({ name: "", site: "", email: "", password: "", agree: false });
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);

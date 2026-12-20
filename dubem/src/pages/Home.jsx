@@ -179,7 +179,7 @@ export default function Home() {
         </section>
       )}
 
-      <section className="home-section home-how" aria-labelledby="home-how-title">
+      <section id="how-it-works" className="home-section home-how" aria-labelledby="home-how-title">
         <div className="home-section-heading">
           <p className="home-eyebrow">Simple and straightforward</p>
           <h2 id="home-how-title">How it works</h2>

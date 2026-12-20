@@ -11,8 +11,6 @@ const JOB_LINKS = [
   ["/fellowships", "Fellowships"],
 ];
 
-const LINKS = [["/courses", "Courses"]];
-
 export default function SiteHeader() {
   const { user, role, signOut, loading } = useAuth();
   const headerRef = useRef(null);
@@ -22,6 +20,7 @@ export default function SiteHeader() {
   const isJobsPage = ["/opportunities", "/jobs", "/internships", "/fellowships"]
     .some((path) => location.pathname === path || location.pathname.startsWith(`${path}/`));
   const showBrowseLinks = !loading && role !== "org";
+  const postJobPath = role === "org" ? "/organization/listings#post-form" : "/signup?role=hire";
 
   const initials = user ? user.name.split(" ").map((w) => w[0]).slice(0, 2).join("") : "";
   const setOpen = useCallback((name) => {
@@ -66,7 +65,7 @@ export default function SiteHeader() {
                 </div>
               )}
             </div>
-            {LINKS.map(([to, label]) => <NavLink key={to} to={to}>{label}</NavLink>)}
+            <a href="/#how-it-works">How it works</a>
           </nav>
         )}
 
@@ -74,12 +73,12 @@ export default function SiteHeader() {
           {role === "guest" && (
             <span className="nav-pair">
               <Link className="btn btn-ghost btn-sm" to="/login">Sign in</Link>
-              <Link className="btn btn-primary btn-sm" to="/signup">Create account</Link>
+              <Link className="btn btn-primary btn-sm" to={postJobPath}>Post a job</Link>
             </span>
           )}
 
           {role === "org" && (
-            <Link className="btn btn-ghost btn-sm" to="/organization/listings#post-form"><Icon name="plus" small />Post</Link>
+            <Link className="btn btn-ghost btn-sm" to={postJobPath}><Icon name="plus" small />Post</Link>
           )}
 
           {user && (
@@ -110,16 +109,14 @@ export default function SiteHeader() {
             {JOB_LINKS.map(([to, label]) => (
               <NavLink key={to} to={to}>{label}<Icon name="chev" small /></NavLink>
             ))}
-            {LINKS.map(([to, label]) => (
-              <NavLink key={to} to={to}>{label}<Icon name="chev" small /></NavLink>
-            ))}
+            <a href="/#how-it-works">How it works<Icon name="chev" small /></a>
           </div>
         )}
         <div className="ms-acct">
           {role === "guest" ? (
             <>
               <Link className="btn btn-ghost" to="/login">Sign in</Link>
-              <Link className="btn btn-primary" to="/signup">Create account</Link>
+              <Link className="btn btn-primary" to={postJobPath}>Post a job</Link>
             </>
           ) : (
             <AccountMenu user={user} role={role} onSignOut={signOut} />
