@@ -1,7 +1,18 @@
 const configuredApi = process.env.NEXT_PUBLIC_API_URL?.trim();
-export const API = configuredApi
-  ? configuredApi.replace(/\/+$/, "")
-  : process.env.NODE_ENV === "development" ? "http://localhost:8000" : "";
+const productionApi = "https://dubem-2fvb.onrender.com";
+
+function isLocalApi(url) {
+  try {
+    return ["localhost", "127.0.0.1", "::1", "[::1]"].includes(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+}
+
+const apiOrigin = process.env.NODE_ENV === "production"
+  ? configuredApi && !isLocalApi(configuredApi) ? configuredApi : productionApi
+  : configuredApi || "http://localhost:8000";
+export const API = apiOrigin.replace(/\/+$/, "");
 export const DJANGO_ADMIN_URL = process.env.NEXT_PUBLIC_DJANGO_ADMIN_URL?.trim()
   || (API ? `${API}/admin/` : "");
 const TOKEN_KEY = "dubem_token";
