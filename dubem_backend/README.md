@@ -13,7 +13,9 @@ python manage.py createsuperuser                      # this is your admin accou
 python manage.py runserver                            # http://localhost:8000
 python manage.py test                                 # 39 tests
 ```
-With Docker + PostgreSQL: `docker compose up --build`.
+With Docker: `docker compose up --build` starts PostgreSQL, Redis, Django, and the Celery worker.
+When running Django directly, start a Redis server separately; queued login alerts, application
+emails, and WhatsApp distribution require it.
 Without a configured email provider, messages print in the terminal. To send verification,
 password-reset, sign-in alert, application, and job-update emails through Gmail, enable the Gmail
 API in Google Cloud and configure `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
@@ -27,7 +29,7 @@ The sender must use a domain verified in Resend. Resend takes precedence over Gm
 key is set. Keep the API key only in backend environment secrets.
 
 Google sign-in uses a Google OAuth web client ID. Set `GOOGLE_CLIENT_ID` in Django and
-`VITE_GOOGLE_CLIENT_ID` in the React/Vercel environment to the same web client ID. New users who
+`NEXT_PUBLIC_GOOGLE_CLIENT_ID` in the Next.js/Vercel environment to the same web client ID. New users who
 sign in with Google get seeker accounts; organizations should use the standard organization
 signup flow. Google sign-in confirms the email address with Google's verified ID token.
 
@@ -54,8 +56,10 @@ values to the server's environment settings. Set `AWS_S3_BUCKET=dubem-private-fi
 secrets/configuration. Profile CV uploads accept PDF/DOC/DOCX files up to 5 MB and can only be viewed by their
 owning seeker.
 
-## Connect the React app
-Copy `frontend-swap/jobs.js` over `src/api/jobs.js` and set `VITE_API_URL=http://localhost:8000`. Nothing else changes.
+## Connect the Next.js app
+Set `NEXT_PUBLIC_API_URL=http://localhost:8000` in the frontend's local environment. In production,
+set it to the public HTTPS origin of the Django service (origin only, no `/api`) in Vercel and
+redeploy. Also set `NEXT_PUBLIC_DJANGO_ADMIN_URL` if the admin link needs a non-default URL.
 
 ## Render deployment
 Create a Render Web Service from this repository using Docker. Set the **Root Directory** to
@@ -66,6 +70,12 @@ Set these Render environment variables:
 `DEBUG=0`, `SECRET_KEY`, `ALLOWED_HOSTS=<your-service>.onrender.com`,
 `FRONTEND_URL=https://dubem-iota.vercel.app`,
 `CORS_ORIGINS=https://dubem-iota.vercel.app`, and Neon `DATABASE_URL` with SSL enabled.
+Create a Render Redis instance and set its internal connection URL as `REDIS_URL` on both the
+web service and a Render **Background Worker**. Set `CELERY_RESULT_BACKEND` on both services to
+the Redis URL with database index `/1` (the broker uses `/0`). Create the worker from this repository
+with Root Directory `dubem_backend`, the same Dockerfile, and Docker Command
+`celery -A config worker --loglevel=info`. Give it the same database, Django, email, and storage
+environment variables as the web service. The worker does not need an HTTP port.
 For private profile and application CV storage, also set `AWS_ACCESS_KEY_ID`,
 `AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT_URL_S3`, `AWS_REGION`, and
 `AWS_S3_BUCKET=dubem-private-files`. Get the first four values from the Neon Storage connection
@@ -75,8 +85,8 @@ delivery additionally requires `GOOGLE_CLIENT_SECRET` and `GOOGLE_REFRESH_TOKEN`
 through Resend, set `RESEND_API_KEY` and `RESEND_FROM_EMAIL` to a sender on a verified Resend
 domain.
 
-After deployment, set Vercel's `VITE_API_URL` to the Render HTTPS origin (origin only, no `/api`)
-and redeploy the frontend. The backend CORS origin and email `FRONTEND_URL` must match the
+After deployment, set Vercel's `NEXT_PUBLIC_API_URL` to the Render HTTPS origin (origin only, no
+`/api`) and redeploy the frontend. The backend CORS origin and email `FRONTEND_URL` must match the
 frontend URL above.
 
 ## Frontend feature areas
@@ -86,9 +96,15 @@ Feature code is grouped under `src/features/auth`, `src/features/seeker`,
 applications, profile, and analytics. Public jobs remain available to everyone.
 
 ## Admin and email verification
-Open the React admin dashboard on the frontend at `http://localhost:5173/admin` (or `http://127.0.0.1:5173/admin`). It uses authenticated `/api/admin/` endpoints to review full submissions, approve or reject them, and view analytics; Django remains the source of truth. Approval publishes a listing to the public site and returns the WhatsApp delivery status. The separate Django admin site is at `http://localhost:8000/admin/`. Set `VITE_API_URL` to the backend origin and, if needed, `VITE_DJANGO_ADMIN_URL` to its admin URL. For production, the frontend host must serve its SPA entry point for client-side routes such as `/admin`.
+Open the Next.js admin dashboard at `http://localhost:3000/admin`. It uses authenticated
+`/api/admin/` endpoints to review full submissions, approve or reject them, and view analytics;
+Django remains the source of truth. Approval publishes a listing to the public site and returns the
+WhatsApp delivery status (`pending` until the worker finishes). The separate Django admin site is at
+`http://localhost:8000/admin/`. Configure `NEXT_PUBLIC_API_URL` and, if needed,
+`NEXT_PUBLIC_DJANGO_ADMIN_URL` in the frontend environment.
 
-For the Vercel frontend, set `VITE_API_URL` to the public HTTPS origin of the deployed Django backend (do not include `/api`) and redeploy. Never use `localhost` as the production API URL.
+For the Vercel frontend, set `NEXT_PUBLIC_API_URL` to the public HTTPS origin of the deployed
+Django backend (do not include `/api`) and redeploy. Never use `localhost` as the production API URL.
 
 Create admin users with `python manage.py createsuperuser`; public signup only creates seeker or organization accounts. Those admin accounts can sign in to the React dashboard with the same credentials.
 
