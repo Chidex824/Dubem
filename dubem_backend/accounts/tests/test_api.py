@@ -86,13 +86,34 @@ class AuthTests(Base):
         self.assertEqual(r.status_code, 400)
 
     def test_hiring_signup_creates_organization(self):
-        r = self.signup("hr@co.com", hiring=True, organization="Co Ltd", website="https://co.com")
+        r = self.signup(
+            "hr@co.com", hiring=True, organization="Co Ltd", company_email="careers@co.com",
+            website="https://co.com", country="Ghana", state_province="Greater Accra",
+            city="Accra", address="1 Independence Avenue",
+        )
         self.assertEqual(r.data["user"]["role"], "org")
         self.assertEqual(r.data["user"]["organization"]["name"], "Co Ltd")
         self.assertFalse(r.data["user"]["organization"]["verified"])
+        org = Organization.objects.get(owner__email="hr@co.com")
+        self.assertEqual(org.company_email, "careers@co.com")
+        self.assertEqual(org.country, "Ghana")
+        self.assertEqual(org.state_province, "Greater Accra")
+        self.assertEqual(org.city, "Accra")
+        self.assertEqual(org.address, "1 Independence Avenue")
 
     def test_hiring_requires_organization_name(self):
         self.assertEqual(self.signup("hr@co.com", hiring=True).status_code, 400)
+
+    def test_hiring_requires_company_and_location_details(self):
+        response = self.signup(
+            "hr@co.com", hiring=True, organization="Co Ltd",
+            company_email="careers@co.com",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("country", response.data)
+        self.assertIn("state_province", response.data)
+        self.assertIn("city", response.data)
+        self.assertIn("address", response.data)
 
     def test_login_logout_me(self):
         self.signup()
@@ -277,7 +298,11 @@ POST = {"title": "Data Analyst", "type": "job", "mode": "onsite", "country": "Gh
 
 class PostingAndModerationTests(Base):
     def org(self, verified_email=True):
-        r = self.signup("hr@co.com", hiring=True, organization="Co Ltd")
+        r = self.signup(
+            "hr@co.com", hiring=True, organization="Co Ltd", company_email="careers@co.com",
+            country="Ghana", state_province="Greater Accra", city="Accra",
+            address="1 Independence Avenue",
+        )
         if verified_email:
             User.objects.filter(email="hr@co.com").update(email_verified=True)
         self.auth(r.data["token"])

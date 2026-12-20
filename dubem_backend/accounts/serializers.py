@@ -19,7 +19,12 @@ class SignupSerializer(serializers.Serializer):
     password = serializers.CharField(write_only=True, trim_whitespace=False)
     hiring = serializers.BooleanField(default=False)
     organization = serializers.CharField(max_length=160, required=False, allow_blank=True)
+    company_email = serializers.EmailField(required=False, allow_blank=True)
     website = serializers.URLField(required=False, allow_blank=True)
+    country = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    state_province = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    city = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    address = serializers.CharField(max_length=255, required=False, allow_blank=True)
     terms = serializers.BooleanField()
 
     def validate_email(self, value):
@@ -34,8 +39,22 @@ class SignupSerializer(serializers.Serializer):
         return value
 
     def validate(self, data):
-        if data.get("hiring") and not data.get("organization", "").strip():
-            raise serializers.ValidationError({"organization": "Organization name is required when hiring."})
+        if data.get("hiring"):
+            required_fields = {
+                "organization": "Organization name",
+                "company_email": "Company email",
+                "country": "Country",
+                "state_province": "State or province",
+                "city": "City",
+                "address": "Street address",
+            }
+            missing = {
+                field: f"{label} is required when signing up as an organization."
+                for field, label in required_fields.items()
+                if not data.get(field, "").strip()
+            }
+            if missing:
+                raise serializers.ValidationError(missing)
         password_validation.validate_password(data["password"], User(email=data["email"], name=data["name"]))
         return data
 

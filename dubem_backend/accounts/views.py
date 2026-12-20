@@ -65,7 +65,12 @@ class SignupView(APIView):
         if d["hiring"]:
             Organization.objects.create(
                 owner=user, name=d["organization"].strip(), slug=_unique_org_slug(d["organization"]),
+                company_email=d.get("company_email", "").strip(),
                 website=d.get("website", ""),
+                country=d.get("country", "").strip(),
+                state_province=d.get("state_province", "").strip(),
+                city=d.get("city", "").strip(),
+                address=d.get("address", "").strip(),
             )
         send_verification_email(user, request)
         token, _ = Token.objects.get_or_create(user=user)

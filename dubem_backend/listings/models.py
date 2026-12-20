@@ -16,7 +16,12 @@ class Organization(models.Model):
     owner = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="organization")
     name = models.CharField(max_length=160)
     slug = models.SlugField(max_length=80, unique=True)
+    company_email = models.EmailField(blank=True)
     website = models.URLField(blank=True)
+    country = models.CharField(max_length=100, blank=True)
+    state_province = models.CharField(max_length=100, blank=True)
+    city = models.CharField(max_length=100, blank=True)
+    address = models.CharField(max_length=255, blank=True)
     description = models.TextField(blank=True)
     logo_url = models.URLField(blank=True)
     verified = models.BooleanField(default=False)    # shows the "Verified" badge

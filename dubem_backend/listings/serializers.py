@@ -127,7 +127,10 @@ class ApplicationSerializer(serializers.ModelSerializer):
 class OrgSerializer(serializers.ModelSerializer):
     class Meta:
         model = Organization
-        fields = ["name", "slug", "website", "description", "logo_url", "verified", "suspended"]
+        fields = [
+            "name", "slug", "company_email", "website", "country", "state_province",
+            "city", "address", "description", "logo_url", "verified", "suspended",
+        ]
         read_only_fields = ["slug", "verified", "suspended"]
 
 

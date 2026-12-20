@@ -11,7 +11,10 @@ export default function Signup() {
   const { signIn } = useAuth();
 
   const [hiring, setHiring] = useState(params.get("role") === "hire");
-  const [form, setForm] = useState({ name: "", site: "", email: "", password: "", agree: false });
+  const [form, setForm] = useState({
+    name: "", site: "", email: "", companyEmail: "", country: "", stateProvince: "",
+    city: "", address: "", password: "", agree: false,
+  });
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -37,6 +40,11 @@ export default function Signup() {
       if (hiring) {
         payload.organization = form.name.trim();
         payload.website = form.site.trim();
+        payload.company_email = form.companyEmail.trim();
+        payload.country = form.country.trim();
+        payload.state_province = form.stateProvince.trim();
+        payload.city = form.city.trim();
+        payload.address = form.address.trim();
       }
 
       const result = await signupRequest(payload);
@@ -48,6 +56,13 @@ export default function Signup() {
       setSubmitting(false);
     }
   }
+
+  const passwordChecks = [
+    { label: "At least 10 characters", valid: form.password.length >= 10 },
+    { label: "Includes letters and numbers", valid: /[a-z]/i.test(form.password) && /\d/.test(form.password) },
+    { label: "Not only numbers", valid: form.password.length > 0 && !/^\d+$/.test(form.password) },
+  ];
+  const passwordStrength = passwordChecks.filter((check) => check.valid).length;
 
   return (
     <section className="panel pad auth-page">
@@ -75,11 +90,42 @@ export default function Signup() {
                      hint="We check the website before your first listing goes live." />
             )}
 
-            <Field id="su-mail" name="email" type="email" label="Email"
+            <Field id="su-mail" name="email" type="email" label="Account email"
                    value={form.email} onChange={set} autoComplete="email" required />
+            {hiring && (
+              <>
+                <Field id="su-company-email" name="companyEmail" type="email" label="Company email"
+                       value={form.companyEmail} onChange={set} autoComplete="organization" required />
+                <p className="note">Use an email address associated with your organization.</p>
+                <div className="signup-location-grid">
+                  <Field id="su-country" name="country" label="Country"
+                         value={form.country} onChange={set} autoComplete="country-name" required />
+                  <Field id="su-state-province" name="stateProvince" label="State / province / region"
+                         value={form.stateProvince} onChange={set} autoComplete="address-level1" required />
+                  <Field id="su-city" name="city" label="City"
+                         value={form.city} onChange={set} autoComplete="address-level2" required />
+                </div>
+                <div className="field">
+                  <label htmlFor="su-address">Street address</label>
+                  <textarea className="textarea" id="su-address" name="address" autoComplete="street-address"
+                            value={form.address} onChange={set} required />
+                </div>
+              </>
+            )}
             <Field id="su-pw" name="password" type="password" label="Password"
                    value={form.password} onChange={set} autoComplete="new-password" minLength={10}
-                   hint="At least 10 characters." required />
+                   aria-describedby="su-password-checks" required />
+            <div className="password-checker" id="su-password-checks" aria-live="polite">
+              <span className="note">
+                Password strength: {form.password.length === 0 ? "Not entered" : ["Needs work", "Fair", "Good", "Strong"][passwordStrength]}
+              </span>
+              {passwordChecks.map(({ label, valid }) => (
+                <span className={valid ? "password-check valid" : "password-check"} key={label}>
+                  <span aria-hidden="true">{valid ? "✓" : "○"}</span>{label}
+                </span>
+              ))}
+              <span className="note">Avoid common passwords and personal details.</span>
+            </div>
 
             <label className="check">
               <input type="checkbox" name="agree" checked={form.agree} onChange={set} required />
