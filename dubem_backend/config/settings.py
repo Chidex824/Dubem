@@ -21,8 +21,12 @@ ALLOWED_HOSTS = [h for h in env("ALLOWED_HOSTS", "localhost,127.0.0.1,testserver
 # Where the frontend lives. Used in links inside emails and for CORS.
 FRONTEND_URL = env("FRONTEND_URL", "https://www.dubem-iota.vercel.app").rstrip("/")
 CORS_ORIGINS = [origin.strip() for origin in env("CORS_ORIGINS", FRONTEND_URL).split(",") if origin.strip()]
+CORS_ORIGINS.extend([
+    "https://dubem-iota.vercel.app",
+    "https://www.dubem-iota.vercel.app",
+])
 if DEBUG:
-    CORS_ORIGINS.extend(["https://www.dubem-iota.vercel.app"])
+    CORS_ORIGINS.extend(["http://localhost:3000", "http://127.0.0.1:3000"])
 CORS_ALLOWED_ORIGINS = list(dict.fromkeys(CORS_ORIGINS))
 CSRF_TRUSTED_ORIGINS = CORS_ALLOWED_ORIGINS
 CORS_ALLOW_ALL_ORIGINS = env_bool("CORS_ALLOW_ALL_ORIGINS", False)

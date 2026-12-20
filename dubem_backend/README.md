@@ -69,7 +69,8 @@ database migrations when Render starts it.
 Set these Render environment variables:
 `DEBUG=0`, `SECRET_KEY`, `ALLOWED_HOSTS=<your-service>.onrender.com`,
 `FRONTEND_URL=https://dubem-iota.vercel.app`,
-`CORS_ORIGINS=https://dubem-iota.vercel.app`, and Neon `DATABASE_URL` with SSL enabled.
+`CORS_ORIGINS=https://dubem-iota.vercel.app,https://www.dubem-iota.vercel.app`, and Neon
+`DATABASE_URL` with SSL enabled.
 Create a Render Redis instance and set its internal connection URL as `REDIS_URL` on both the
 web service and a Render **Background Worker**. Set `CELERY_RESULT_BACKEND` on both services to
 the Redis URL with database index `/1` (the broker uses `/0`). Create the worker from this repository
