@@ -172,8 +172,8 @@ class ProfileCVView(APIView):
 
         try:
             storage = get_profile_file_storage()
-        except StorageNotConfigured:
-            return Response({"detail": "Private CV storage is not configured on the server."}, status=503)
+        except StorageNotConfigured as exc:
+            return Response({"detail": str(exc)}, status=503)
 
         filename = get_valid_filename(Path(upload.name).name)[:255]
         extension = Path(filename).suffix.lower()
@@ -223,8 +223,8 @@ class ProfileCVView(APIView):
             return Response(status=204)
         try:
             storage = get_profile_file_storage()
-        except StorageNotConfigured:
-            return Response({"detail": "Private CV storage is not configured on the server."}, status=503)
+        except StorageNotConfigured as exc:
+            return Response({"detail": str(exc)}, status=503)
         user.profile_cv_key = ""
         user.profile_cv_filename = ""
         user.profile_cv_uploaded_at = None
@@ -247,8 +247,8 @@ class ProfileCVFileView(APIView):
         try:
             storage = get_profile_file_storage()
             result = storage.get_object(Bucket=settings.AWS_S3_BUCKET, Key=user.profile_cv_key)
-        except StorageNotConfigured:
-            return Response({"detail": "Private CV storage is not configured on the server."}, status=503)
+        except StorageNotConfigured as exc:
+            return Response({"detail": str(exc)}, status=503)
         except ClientError as exc:
             if exc.response.get("Error", {}).get("Code") in ("NoSuchKey", "NotFound"):
                 raise Http404

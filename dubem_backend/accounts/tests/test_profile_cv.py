@@ -2,10 +2,11 @@ import io
 from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
 from rest_framework.test import APITestCase
 
 from accounts.models import User
-from accounts.storage import NeonPrivateStorage, StorageNotConfigured
+from accounts.storage import NeonPrivateStorage, StorageNotConfigured, get_profile_file_storage
 
 
 class ProfileCVTests(APITestCase):
@@ -43,13 +44,39 @@ class ProfileCVTests(APITestCase):
         self.assertFalse(self.user.profile_cv_key)
         storage.delete_object.assert_called_once()
 
-    @patch("accounts.views.get_profile_file_storage", side_effect=StorageNotConfigured)
+    @patch(
+        "accounts.views.get_profile_file_storage",
+        side_effect=StorageNotConfigured(["AWS_ACCESS_KEY_ID", "AWS_ENDPOINT_URL_S3"]),
+    )
     def test_upload_reports_missing_private_storage_configuration(self, _get_storage):
         upload = SimpleUploadedFile("my-cv.pdf", b"%PDF-1.4 resume", content_type="application/pdf")
 
         response = self.client.put("/api/auth/profile-cv/", {"cv_file": upload}, format="multipart")
 
         self.assertEqual(response.status_code, 503)
+        self.assertIn("AWS_ACCESS_KEY_ID, AWS_ENDPOINT_URL_S3", response.data["detail"])
+
+    @override_settings(
+        AWS_ACCESS_KEY_ID="",
+        AWS_SECRET_ACCESS_KEY="",
+        AWS_ENDPOINT_URL_S3="",
+        AWS_REGION="",
+        AWS_S3_BUCKET="",
+    )
+    def test_storage_configuration_error_lists_missing_setting_names(self):
+        with self.assertRaises(StorageNotConfigured) as raised:
+            get_profile_file_storage()
+
+        self.assertEqual(
+            raised.exception.missing_settings,
+            (
+                "AWS_ACCESS_KEY_ID",
+                "AWS_SECRET_ACCESS_KEY",
+                "AWS_ENDPOINT_URL_S3",
+                "AWS_REGION",
+                "AWS_S3_BUCKET",
+            ),
+        )
 
     @patch("accounts.views.get_profile_file_storage")
     def test_rejects_invalid_cv_and_other_account_roles(self, get_storage):

@@ -46,10 +46,13 @@ and an optional cover-note document. Application files use local `MEDIA_ROOT` in
 the private Neon bucket when its credentials are configured. They are served only through
 authenticated, permission-checked download endpoints.
 
-Seeker profile CVs and application uploads use the private `dubem-private-files` Neon Object Storage bucket. Configure
-`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT_URL_S3`, `AWS_REGION`, and
-`AWS_S3_BUCKET` on the Django service. These are server-only secrets/configuration. Profile CV
-uploads accept PDF/DOC/DOCX files up to 5 MB and can only be viewed by their owning seeker.
+Seeker profile CVs and application uploads use the private `dubem-private-files` Neon Object Storage bucket. In the
+Neon Console, open **Connect > Storage** for the same branch used by the Django service, then copy its S3 credentials
+and endpoint into that service's environment. With the Neon CLI, `neon env pull` retrieves the branch's
+`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT_URL_S3`, and `AWS_REGION` into a local env file; copy those
+values to the server's environment settings. Set `AWS_S3_BUCKET=dubem-private-files`. These are server-only
+secrets/configuration. Profile CV uploads accept PDF/DOC/DOCX files up to 5 MB and can only be viewed by their
+owning seeker.
 
 ## Connect the React app
 Copy `frontend-swap/jobs.js` over `src/api/jobs.js` and set `VITE_API_URL=http://localhost:8000`. Nothing else changes.
@@ -64,9 +67,10 @@ Set these Render environment variables:
 `FRONTEND_URL=https://dubem-iota.vercel.app`,
 `CORS_ORIGINS=https://dubem-iota.vercel.app`, and Neon `DATABASE_URL` with SSL enabled.
 For private profile and application CV storage, also set `AWS_ACCESS_KEY_ID`,
-`AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT_URL_S3`, `AWS_REGION=us-east-2`, and
-`AWS_S3_BUCKET=dubem-private-files`. Keep the S3 credentials in Render's environment settings,
-not in the frontend or source control. Set `GOOGLE_CLIENT_ID` for Google sign-in; Gmail API
+`AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT_URL_S3`, `AWS_REGION`, and
+`AWS_S3_BUCKET=dubem-private-files`. Get the first four values from the Neon Storage connection
+details for the production branch; keep all credentials in Render's environment settings, not in
+the frontend or source control. Set `GOOGLE_CLIENT_ID` for Google sign-in; Gmail API
 delivery additionally requires `GOOGLE_CLIENT_SECRET` and `GOOGLE_REFRESH_TOKEN`. To send email
 through Resend, set `RESEND_API_KEY` and `RESEND_FROM_EMAIL` to a sender on a verified Resend
 domain.

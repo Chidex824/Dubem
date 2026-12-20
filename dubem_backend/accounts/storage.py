@@ -7,19 +7,26 @@ from django.core.files.storage import Storage
 
 
 class StorageNotConfigured(Exception):
-    pass
+    def __init__(self, missing_settings):
+        self.missing_settings = tuple(missing_settings)
+        super().__init__(
+            "Private CV storage is missing server settings: "
+            + ", ".join(self.missing_settings)
+            + "."
+        )
 
 
 def get_profile_file_storage():
-    required = (
-        settings.AWS_ACCESS_KEY_ID,
-        settings.AWS_SECRET_ACCESS_KEY,
-        settings.AWS_ENDPOINT_URL_S3,
-        settings.AWS_REGION,
-        settings.AWS_S3_BUCKET,
-    )
-    if not all(required):
-        raise StorageNotConfigured
+    required = {
+        "AWS_ACCESS_KEY_ID": settings.AWS_ACCESS_KEY_ID,
+        "AWS_SECRET_ACCESS_KEY": settings.AWS_SECRET_ACCESS_KEY,
+        "AWS_ENDPOINT_URL_S3": settings.AWS_ENDPOINT_URL_S3,
+        "AWS_REGION": settings.AWS_REGION,
+        "AWS_S3_BUCKET": settings.AWS_S3_BUCKET,
+    }
+    missing_settings = [name for name, value in required.items() if not value]
+    if missing_settings:
+        raise StorageNotConfigured(missing_settings)
 
     return boto3.client(
         "s3",
