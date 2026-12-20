@@ -20,7 +20,7 @@ export default function SiteHeader() {
   const [menuState, setMenuState] = useState({ name: null, pathname: location.pathname });
   const open = menuState.pathname === location.pathname ? menuState.name : null;
   const isJobsPage = ["/opportunities", "/jobs", "/internships", "/fellowships"]
-    .includes(location.pathname);
+    .some((path) => location.pathname === path || location.pathname.startsWith(`${path}/`));
   const showBrowseLinks = !loading && role !== "org";
 
   const initials = user ? user.name.split(" ").map((w) => w[0]).slice(0, 2).join("") : "";
@@ -47,6 +47,7 @@ export default function SiteHeader() {
 
         {showBrowseLinks && (
           <nav className="nav-links" aria-label="Main">
+            <NavLink to="/">Home</NavLink>
             <div className="nav-job-menu">
               <button
                 className={isJobsPage ? "nav-job-trigger active" : "nav-job-trigger"}
@@ -104,6 +105,7 @@ export default function SiteHeader() {
       <div className={open === "sheet" ? "msheet open" : "msheet"}>
         {showBrowseLinks && (
           <div className="ms-links">
+            <NavLink to="/">Home<Icon name="chev" small /></NavLink>
             <span className="ms-section-label">Jobs</span>
             {JOB_LINKS.map(([to, label]) => (
               <NavLink key={to} to={to}>{label}<Icon name="chev" small /></NavLink>

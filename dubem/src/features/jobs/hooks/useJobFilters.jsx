@@ -42,7 +42,7 @@ export default function useJobFilters(type) {
     (!types.length || types.includes(j.type)) &&
     (!modes.length || modes.includes(j.mode)) &&
     (!region || j.region === region) &&
-    (!q || `${j.title} ${j.org}`.toLowerCase().includes(q.toLowerCase()))
+    (!q || `${j.title} ${j.org} ${j.location}`.toLowerCase().includes(q.toLowerCase()))
   );
 
   return { q, region, types, modes, shown, setParam, toggleInList, lockedType: !!type };

@@ -4,16 +4,38 @@ import { getJobs } from "../api/Jobs.js";
 import JobCard from "../features/jobs/components/JobCard.jsx";
 import useSavedJobs from "../features/jobs/hooks/useSavedJobs.js";
 import Icon from "../components/Icon.jsx";
+import { useAuth } from "../auth/AuthContext.jsx";
 
 const REGIONS = ["Africa", "Remote-Global", "Europe", "North America", "Asia"];
+const OPPORTUNITY_TYPES = [
+  { label: "Jobs", type: "job", to: "/jobs", icon: "list" },
+  { label: "Internships", type: "internship", to: "/internships", icon: "user" },
+  { label: "Fellowships", type: "fellowship", to: "/fellowships", icon: "shield" },
+  { label: "Other opportunities", type: "volunteer", to: "/opportunities?type=volunteer", icon: "send" },
+];
 
 export default function Home() {
   const saved = useSavedJobs();
+  const { role } = useAuth();
   const navigate = useNavigate();
   const [q, setQ] = useState("");
   const [region, setRegion] = useState("");
   const [type, setType] = useState("");
   const [jobs, setJobs] = useState([]);
+  const typeCounts = jobs.reduce((counts, job) => {
+    counts[job.type] = (counts[job.type] || 0) + 1;
+    return counts;
+  }, {});
+  const locations = jobs.reduce((counts, job) => {
+    const name = job.city && job.country && job.country !== "Remote"
+      ? `${job.city}, ${job.country}`
+      : job.country || "Remote";
+    counts[name] = (counts[name] || 0) + 1;
+    return counts;
+  }, {});
+  const popularLocations = Object.entries(locations)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 8);
 
   useEffect(() => {
     let active = true;
@@ -40,85 +62,180 @@ export default function Home() {
 
   return (
     <>
-      <div className="hero text-center px-24" aria-label="Search for jobs, internships and fellowships">
-        <h2>Opportunities from verified organizations, in one place</h2>
-        <p className="sub">Jobs, internships and fellowships across Africa and the world. Every listing is reviewed before it goes live.</p>
+      <section className="hero home-hero" aria-label="Search for jobs, internships and fellowships">
+        <div className="home-hero-copy">
+          <p className="home-hero-eyebrow">Jobs, internships and opportunities</p>
+          <h1>Find opportunities that <span>fit your life.</span></h1>
+          <p className="sub">Search real listings in Nigeria and around the world. Every organization is checked before it can post.</p>
 
-        <form className="searchbar" role="search" onSubmit={search}>
-          <label className="sr" htmlFor="q">Search</label>
-          <input className="input" id="q" type="search" autoComplete="off"
-                 placeholder="Job title, skill or organization"
-                 value={q} onChange={(e) => setQ(e.target.value)} />
+          <form className="searchbar" role="search" onSubmit={search}>
+            <label className="sr" htmlFor="q">Search</label>
+            <input className="input" id="q" type="search" autoComplete="off"
+                   placeholder="Job title, skill or organization"
+                   value={q} onChange={(e) => setQ(e.target.value)} />
 
-          <label className="sr" htmlFor="region">Region</label>
-          <select className="select" id="region" value={region} onChange={(e) => setRegion(e.target.value)}>
-            <option value="">Anywhere</option>
-            {REGIONS.map((r) => <option key={r}>{r}</option>)}
-          </select>
+            <label className="sr" htmlFor="region">Region</label>
+            <select className="select" id="region" value={region} onChange={(e) => setRegion(e.target.value)}>
+              <option value="">Anywhere</option>
+              {REGIONS.map((r) => <option key={r}>{r}</option>)}
+            </select>
 
-          <label className="sr" htmlFor="ptype">Type</label>
-          <select className="select" id="ptype" value={type} onChange={(e) => setType(e.target.value)}>
-            <option value="">All types</option>
-            <option value="job">Jobs</option>
-            <option value="internship">Internships</option>
-            <option value="fellowship">Fellowships</option>
-            <option value="volunteer">Volunteer</option>
-          </select>
+            <label className="sr" htmlFor="ptype">Type</label>
+            <select className="select" id="ptype" value={type} onChange={(e) => setType(e.target.value)}>
+              <option value="">All types</option>
+              <option value="job">Jobs</option>
+              <option value="internship">Internships</option>
+              <option value="fellowship">Fellowships</option>
+              <option value="volunteer">Volunteer</option>
+            </select>
 
-          <button className="btn btn-primary" type="submit"><Icon name="search" />Search</button>
-        </form>
+            <button className="btn btn-primary" type="submit"><Icon name="search" />Search</button>
+          </form>
 
-        <div className="regions" role="group" aria-label="Quick regions">
-          {REGIONS.map((r) => (
-            <button key={r} aria-pressed="false" onClick={() => navigate(`/opportunities?region=${encodeURIComponent(r)}`)}>{r}</button>
-          ))}
+          <div className="regions" role="group" aria-label="Quick regions">
+            {REGIONS.map((r) => (
+              <button key={r} aria-pressed="false" onClick={() => navigate(`/opportunities?region=${encodeURIComponent(r)}`)}>{r}</button>
+            ))}
+          </div>
         </div>
-      </div>
-
-      <div className="latest" aria-label="Just posted">
-        <strong>Just posted</strong>
-        <div className="latest-row">
-          {jobs.slice(0, 4).map((j) => (
-            <div className="latest-item" key={j.slug}>
-              <b>{j.title}</b><span>{j.org}, {j.when}</span>
-            </div>
-          ))}
+        <div className="home-hero-visual">
+          <img src="/img/home-hero.avif" alt="A job seeker searching for opportunities online on a laptop" fetchPriority="high" />
         </div>
-      </div>
-
-      <div style={{ padding: "28px 24px" }}>
-        <div className="sec-head">
-          <h3>Latest opportunities</h3>
-          <Link to="/opportunities">See all</Link>
-        </div>
-        <div className="jobs">
-          {jobs.slice(0, 5).map((j) => (
-            <JobCard key={j.slug} job={j} saved={saved.slugs.includes(j.slug)}
-              onToggleSave={saved.toggle} saveError={saved.error} />
-          ))}
-        </div>
-      </div>
-
-      <section className="learning-cta">
-        <div>
-          <p className="learning-eyebrow">Career learning</p>
-          <h3>Build skills employers value</h3>
-          <p>Explore trusted courses and learning paths for business, technology, and the workplace.</p>
-        </div>
-        <Link className="btn btn-primary" to="/courses">Explore courses</Link>
       </section>
 
-      <div className="follow">
+      <section className="home-trust" aria-label="Why use Dubem">
+        <article>
+          <span className="home-icon"><Icon name="shield" /></span>
+          <div><h2>Verified organizations</h2><p>Listings are reviewed before they go live.</p></div>
+        </article>
+        <article>
+          <span className="home-icon"><Icon name="bell" /></span>
+          <div><h2>Alerts that find you</h2><p>Save a search and hear about new matches.</p></div>
+        </article>
+        <article>
+          <span className="home-icon"><Icon name="send" /></span>
+          <div><h2>Apply your way</h2><p>Apply on Dubem or through the employer.</p></div>
+        </article>
+      </section>
+
+      <section className="home-section home-categories" aria-labelledby="home-categories-title">
+        <div className="home-section-heading">
+          <p className="home-eyebrow">Explore opportunities</p>
+          <h2 id="home-categories-title">Find your next step</h2>
+          <p>Browse verified openings by opportunity type.</p>
+        </div>
+        <div className="home-category-grid">
+          {OPPORTUNITY_TYPES.map(({ label, type: opportunityType, to, icon }) => (
+            <Link className="home-category-card" key={label} to={to}>
+              <span className="home-icon"><Icon name={icon} /></span>
+              <span><b>{label}</b><small>{typeCounts[opportunityType] || 0} available</small></span>
+              <Icon name="chev" small />
+            </Link>
+          ))}
+          <Link className="home-category-card" to="/courses">
+            <span className="home-icon"><Icon name="upload" /></span>
+            <span><b>Courses &amp; skills</b><small>Explore learning resources</small></span>
+            <Icon name="chev" small />
+          </Link>
+        </div>
+      </section>
+
+      <section className="home-opportunities" aria-labelledby="home-opportunities-title">
+        <div className="home-section">
+          <div className="home-section-heading">
+            <p className="home-eyebrow">Freshly reviewed</p>
+            <h2 id="home-opportunities-title">Latest opportunities</h2>
+            <p>New openings from verified organizations.</p>
+          </div>
+          <nav className="home-type-links" aria-label="Filter opportunities by type">
+            <Link to="/opportunities">All</Link>
+            <Link to="/jobs">Jobs</Link>
+            <Link to="/internships">Internships</Link>
+            <Link to="/fellowships">Fellowships</Link>
+          </nav>
+          {jobs.length ? (
+            <div className="home-job-grid">
+              {jobs.slice(0, 6).map((job) => (
+                <JobCard key={job.slug} job={job} saved={saved.slugs.includes(job.slug)}
+                  onToggleSave={saved.toggle} saveError={saved.error} />
+              ))}
+            </div>
+          ) : (
+            <p className="home-empty">No opportunities are available right now. Check back soon.</p>
+          )}
+          <Link className="btn btn-ghost home-browse-button" to="/opportunities">Browse all opportunities</Link>
+        </div>
+      </section>
+
+      {(role === "guest" || role === "seeker") && (
+        <section className="home-alert-cta">
+          <div>
+            <h2>Never miss a match</h2>
+            <p>Save a search and get an email when new listings match it.</p>
+          </div>
+          <Link className="btn btn-primary" to={role === "seeker" ? "/account/alerts" : "/signup"}>
+            <Icon name="bell" small />Create an alert
+          </Link>
+        </section>
+      )}
+
+      <section className="home-section home-how" aria-labelledby="home-how-title">
+        <div className="home-section-heading">
+          <p className="home-eyebrow">Simple and straightforward</p>
+          <h2 id="home-how-title">How it works</h2>
+          <p>From creating an account to finding your next opportunity.</p>
+        </div>
+        <div className="home-steps">
+          {[
+            ["01", "Create an account", "Set up your seeker profile and upload your CV."],
+            ["02", "Search and explore", "Browse openings by role, type, or location."],
+            ["03", "Apply", "Follow the application instructions on each listing."],
+            ["04", "Get alerts", "Save searches to hear when new matches arrive."],
+          ].map(([number, title, description]) => (
+            <article className="home-step" key={number}>
+              <span className="home-step-number">{number}</span>
+              <span className="home-icon"><Icon name={number === "01" ? "user" : number === "02" ? "search" : number === "03" ? "send" : "bell"} /></span>
+              <h3>{title}</h3>
+              <p>{description}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      {popularLocations.length > 0 && (
+        <section className="home-locations" aria-labelledby="home-locations-title">
+          <div className="home-section">
+            <div className="home-section-heading">
+              <p className="home-eyebrow">Find something nearby</p>
+              <h2 id="home-locations-title">Browse by location</h2>
+              <p>Explore places with current openings.</p>
+            </div>
+            <div className="home-location-grid">
+              {popularLocations.map(([name, count]) => (
+                <Link
+                  className="home-location-card"
+                  key={name}
+                  to={`/opportunities?q=${encodeURIComponent(name.split(",")[0])}`}
+                >
+                  <span className="home-icon"><Icon name="pin" /></span>
+                  <span><b>{name}</b><small>{count} {count === 1 ? "opening" : "openings"}</small></span>
+                  <Icon name="chev" small />
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      <section className="home-hiring-cta">
+        <p className="home-eyebrow">For organizations</p>
+        <h2>Hiring? Find your next great candidate on Dubem.</h2>
+        <p>Create an organization account and share your opportunity with job seekers.</p>
         <div>
-          <h3>Get new listings where you already are</h3>
-          <p>Follow Dubem on WhatsApp or Telegram, or create an account to get alerts for the searches you care about.</p>
+          <Link className="btn btn-white" to="/signup">Post an opportunity</Link>
+          <Link className="btn btn-outline-white" to="/opportunities">See featured listings</Link>
         </div>
-        <div className="acts">
-          <a className="btn btn-primary" href="#">WhatsApp channel</a>
-          <a className="btn btn-ghost" href="#">Telegram</a>
-          <Link className="btn btn-ghost" to="/signup"><Icon name="bell" small />Create alerts</Link>
-        </div>
-      </div>
+      </section>
     </>
   );
 }

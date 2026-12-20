@@ -1,6 +1,8 @@
 import { Link } from "react-router-dom";
 
 export default function Footer() {
+  const whatsappChannelUrl = import.meta.env.VITE_WHATSAPP_CHANNEL_URL?.trim();
+
   return (
     <footer className="site-footer">
       <div className="footer-main">
@@ -32,6 +34,11 @@ export default function Footer() {
             <ul>
               <li><Link to="/about">About</Link></li>
               <li><Link to="/contact">Contact</Link></li>
+              <li>
+                {whatsappChannelUrl
+                  ? <a href={whatsappChannelUrl} target="_blank" rel="noopener noreferrer">WhatsApp channel</a>
+                  : <span className="footer-link-muted">WhatsApp channel</span>}
+              </li>
             </ul>
           </div>
         </nav>
