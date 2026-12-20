@@ -50,9 +50,9 @@ export default function Signup() {
   }
 
   return (
-    <section className="panel pad">
-      <div className="two">
-        <div className="card">
+    <section className="panel pad auth-page">
+      <div className="auth-card">
+        <div className="auth-content">
           <h2>Create your account</h2>
           <p className="note">One account for saved jobs and alerts, or to post opportunities for your organization.</p>
 
@@ -93,6 +93,9 @@ export default function Signup() {
             </button>
             <p className="note">Already registered? <Link to="/login">Sign in</Link></p>
           </form>
+        </div>
+        <div className="auth-visual">
+          <img src="/img/home-hero.avif" alt="A job seeker searching for opportunities online on a laptop" />
         </div>
       </div>
     </section>

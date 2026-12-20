@@ -52,32 +52,37 @@ export default function Login() {
   }
 
   return (
-    <section className="panel pad">
-      <div className="card" style={{ maxWidth: 440, marginInline: "auto" }}>
-        <h2>Sign in</h2>
-        <p className="note">Welcome back. Sign in to see your alerts, saved jobs and listings.</p>
+    <section className="panel pad auth-page">
+      <div className="auth-card">
+        <div className="auth-content">
+          <h2>Sign in</h2>
+          <p className="note">Welcome back. Sign in to see your alerts, saved jobs and listings.</p>
 
-        <form className="form" onSubmit={submit}>
-          <Field id="li-mail" name="email" type="email" label="Email" autoComplete="email"
-                 value={form.email} onChange={set} required />
-          <Field id="li-pw" name="password" type="password" label="Password" autoComplete="current-password"
-                 value={form.password} onChange={set} required />
+          <form className="form" onSubmit={submit}>
+            <Field id="li-mail" name="email" type="email" label="Email" autoComplete="email"
+                   value={form.email} onChange={set} required />
+            <Field id="li-pw" name="password" type="password" label="Password" autoComplete="current-password"
+                   value={form.password} onChange={set} required />
 
-          {error && <div className="banner banner-bad"><div>{error}</div></div>}
+            {error && <div className="banner banner-bad"><div>{error}</div></div>}
 
-          <button className="btn btn-primary" type="submit" disabled={submitting}>
-            {submitting ? "Signing in..." : "Sign in"}
-          </button>
-          <div className="form" aria-label="Google sign-in">
-            <p className="note">Or sign in with Google</p>
-            <GoogleSignInButton
-              onCredential={signInWithGoogle}
-              onError={setError}
-            />
-          </div>
-          <p className="note"><Link to="/forgot-password">Forgot your password?</Link></p>
-          <p className="note">New to Dubem? <Link to="/signup">Create an account</Link></p>
-        </form>
+            <button className="btn btn-primary" type="submit" disabled={submitting}>
+              {submitting ? "Signing in..." : "Sign in"}
+            </button>
+            <div className="form" aria-label="Google sign-in">
+              <p className="note">Or sign in with Google</p>
+              <GoogleSignInButton
+                onCredential={signInWithGoogle}
+                onError={setError}
+              />
+            </div>
+            <p className="note"><Link to="/forgot-password">Forgot your password?</Link></p>
+            <p className="note">New to Dubem? <Link to="/signup">Create an account</Link></p>
+          </form>
+        </div>
+        <div className="auth-visual">
+          <img src="/img/home-hero.avif" alt="A job seeker searching for opportunities online on a laptop" />
+        </div>
       </div>
     </section>
   );
