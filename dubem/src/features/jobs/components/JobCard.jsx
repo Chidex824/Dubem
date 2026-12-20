@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link } from "../../../navigation/router-compat.jsx";
 import Icon from "../../../components/Icon.jsx";
 
 export default function JobCard({ job, saved = false, onToggleSave, saveError = "" }) {

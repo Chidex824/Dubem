@@ -1,5 +1,7 @@
+"use client";
+
 import { useCallback, useEffect, useRef, useState } from "react";
-import { NavLink, Link, useLocation } from "react-router-dom";
+import { NavLink, Link, useLocation } from "../navigation/router-compat.jsx";
 import { useAuth } from "../auth/AuthContext.jsx";
 import Icon from "../components/Icon.jsx";
 import AccountMenu from "./AccountMenu.jsx";

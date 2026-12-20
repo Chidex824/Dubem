@@ -1,4 +1,4 @@
-import { Navigate, useLocation } from "react-router-dom";
+import { Navigate, useLocation } from "../navigation/router-compat.jsx";
 import { useAuth } from "./AuthContext.jsx";
 
 export default function RequireRole({ roles, children }) {
@@ -9,7 +9,8 @@ export default function RequireRole({ roles, children }) {
     return <section className="panel pad"><p className="note">Checking your session...</p></section>;
   }
   if (role === "guest") {
-    return <Navigate to="/login" replace state={{ from: location }} />;
+    const next = `${location.pathname}${location.search}`;
+    return <Navigate to={`/login?next=${encodeURIComponent(next)}`} replace />;
   }
   if (!roles.includes(role)) {
     return <Navigate to="/" replace />;

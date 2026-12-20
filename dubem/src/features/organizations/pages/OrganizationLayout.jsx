@@ -1,4 +1,6 @@
-import { NavLink, Outlet } from "react-router-dom";
+"use client";
+
+import { NavLink } from "../../../navigation/router-compat.jsx";
 import Icon from "../../../components/Icon.jsx";
 
 const LINKS = [
@@ -7,7 +9,7 @@ const LINKS = [
   ["/organization/profile", "user", "Organization profile"],
 ];
 
-export default function OrganizationLayout() {
+export default function OrganizationLayout({ children }) {
   return (
     <section className="panel pad">
       <div className="acct">
@@ -18,7 +20,7 @@ export default function OrganizationLayout() {
             </NavLink>
           ))}
         </nav>
-        <div className="acct-main"><Outlet /></div>
+        <div className="acct-main">        {children}</div>
       </div>
     </section>
   );

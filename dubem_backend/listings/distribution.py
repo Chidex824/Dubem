@@ -15,12 +15,15 @@ def listing_message(listing):
     return f"*{listing.title}*\n{listing.organization.name} · {loc}\n{listing.posting_type.name}\n\n{url}"
 
 
-def distribute(listing):
+def distribute(listing, distribution_log=None):
+    log_entry = distribution_log or DistributionLog(listing=listing, platform="whatsapp")
     if not listing.share_whatsapp:
-        DistributionLog.objects.create(listing=listing, platform="whatsapp", status="skipped", error="Not requested")
+        log_entry.status, log_entry.error = "skipped", "Not requested"
+        log_entry.save()
         return
     if not settings.WHATSAPP_WEBHOOK_URL:
-        DistributionLog.objects.create(listing=listing, platform="whatsapp", status="skipped", error="Not configured")
+        log_entry.status, log_entry.error = "skipped", "Not configured"
+        log_entry.save()
         return
     try:
         r = requests.post(
@@ -28,7 +31,9 @@ def distribute(listing):
             headers={"Authorization": f"Bearer {settings.WHATSAPP_TOKEN}"} if settings.WHATSAPP_TOKEN else {},
         )
         r.raise_for_status()
-        DistributionLog.objects.create(listing=listing, platform="whatsapp", status="ok")
+        log_entry.status, log_entry.error = "ok", ""
+        log_entry.save()
     except Exception as exc:  # noqa: BLE001 - must never raise into the approval flow
         log.warning("WhatsApp post failed for %s: %s", listing.slug, exc)
-        DistributionLog.objects.create(listing=listing, platform="whatsapp", status="failed", error=str(exc)[:500])
+        log_entry.status, log_entry.error = "failed", str(exc)[:500]
+        log_entry.save()

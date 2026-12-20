@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "../../../navigation/router-compat.jsx";
 import Field from "../../../components/Field.jsx";
 import GoogleSignInButton from "../../../components/GoogleSignInButton.jsx";
 import { googleLogin, login as loginRequest } from "../../../api/client.js";
@@ -10,8 +10,9 @@ const HOME_FOR = { seeker: "/account/applications", org: "/organization/listings
 export default function Login() {
   const { signIn } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
-  const from = location.state?.from?.pathname;
+  const [params] = useSearchParams();
+  const nextPath = params.get("next");
+  const from = nextPath?.startsWith("/") && !nextPath.startsWith("//") ? nextPath : null;
 
   const [form, setForm] = useState({ email: "", password: "" });
   const [error, setError] = useState("");

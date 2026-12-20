@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "../../../navigation/router-compat.jsx";
 import Field from "../../../components/Field.jsx";
 import { requestPasswordReset } from "../../../api/client.js";
 

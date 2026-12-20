@@ -1,27 +1,27 @@
-const configuredApi = import.meta.env.VITE_API_URL?.trim();
+const configuredApi = process.env.NEXT_PUBLIC_API_URL?.trim();
 const API = configuredApi
   ? configuredApi.replace(/\/+$/, "")
-  : import.meta.env.DEV ? "https://www.dubem-iota.vercel.app" : "";
-export const DJANGO_ADMIN_URL = import.meta.env.VITE_DJANGO_ADMIN_URL?.trim()
+  : process.env.NODE_ENV === "development" ? "http://localhost:8000" : "";
+export const DJANGO_ADMIN_URL = process.env.NEXT_PUBLIC_DJANGO_ADMIN_URL?.trim()
   || (API ? `${API}/admin/` : "");
 const TOKEN_KEY = "dubem_token";
 
 function apiBase() {
   if (!API) {
-    throw new Error("Backend URL is not configured. Set VITE_API_URL to your public Django backend URL, then rebuild and redeploy.");
+    throw new Error("Backend URL is not configured. Set NEXT_PUBLIC_API_URL to your public Django backend URL, then rebuild and redeploy.");
   }
-  if (!import.meta.env.DEV) {
+  if (process.env.NODE_ENV === "production") {
     let apiUrl;
     try {
       apiUrl = new URL(API);
     } catch {
-      throw new Error("VITE_API_URL must be a full public Django backend origin, such as https://api.example.com.");
+      throw new Error("NEXT_PUBLIC_API_URL must be a full public Django backend origin, such as https://api.example.com.");
     }
     if (["localhost", "127.0.0.1", "::1", "[::1]"].includes(apiUrl.hostname)) {
-      throw new Error("VITE_API_URL points to localhost, which only exists on your own computer. Deploy Django and set VITE_API_URL to its public HTTPS URL.");
+      throw new Error("NEXT_PUBLIC_API_URL points to localhost, which only exists on your own computer. Deploy Django and set it to its public HTTPS URL.");
     }
     if (apiUrl.protocol !== "https:") {
-      throw new Error("VITE_API_URL must use HTTPS in production.");
+      throw new Error("NEXT_PUBLIC_API_URL must use HTTPS in production.");
     }
   }
   return API;
@@ -54,7 +54,7 @@ async function request(path, { method = "GET", body, auth = true } = {}) {
     });
   } catch (error) {
     if (error instanceof TypeError) {
-      throw new Error("Could not reach the backend. Check that the Django API is deployed, VITE_API_URL is correct, and CORS allows this site.");
+      throw new Error("Could not reach the backend. Check that the Django API is deployed, NEXT_PUBLIC_API_URL is correct, and CORS allows this site.");
     }
     throw error;
   }

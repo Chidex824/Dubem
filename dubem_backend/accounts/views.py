@@ -26,9 +26,10 @@ from rest_framework.views import APIView
 
 from listings.models import Organization, validate_application_file
 
-from .emails import send_login_alert_email, send_reset_email, send_verification_email
+from .emails import send_reset_email, send_verification_email
 from .models import User
 from .storage import StorageNotConfigured, get_profile_file_storage
+from .tasks import send_login_alert_email_task
 from .serializers import (
     GoogleLoginSerializer,
     LoginSerializer,
@@ -276,7 +277,10 @@ class LoginView(APIView):
         if not user:
             return Response({"detail": "Email or password is incorrect."}, status=400)
         token, _ = Token.objects.get_or_create(user=user)
-        transaction.on_commit(lambda: send_login_alert_email(user), robust=True)
+        transaction.on_commit(
+            lambda user_id=user.pk: send_login_alert_email_task.delay(user_id),
+            robust=True,
+        )
         return Response({"token": token.key, "user": user_payload(user)})
 
 
@@ -338,7 +342,10 @@ class GoogleLoginView(APIView):
             user.save(update_fields=["email_verified", "email_verified_at"])
 
         token, _ = Token.objects.get_or_create(user=user)
-        transaction.on_commit(lambda: send_login_alert_email(user), robust=True)
+        transaction.on_commit(
+            lambda user_id=user.pk: send_login_alert_email_task.delay(user_id),
+            robust=True,
+        )
         return Response({"token": token.key, "user": user_payload(user)})
 
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams } from "../../../navigation/router-compat.jsx";
 import { getJobs } from "../../../api/Jobs.js";
 
 export default function useJobFilters(type) {

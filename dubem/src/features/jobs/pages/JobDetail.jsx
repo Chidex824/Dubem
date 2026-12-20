@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Link, useParams } from "../../../navigation/router-compat.jsx";
 import { getJob } from "../../../api/Jobs.js";
 import { applyToJob, track } from "../../../api/client.js";
 import { useAuth } from "../../../auth/AuthContext.jsx";
 
 export default function JobDetail() {
   const { slug } = useParams();
-  const location = useLocation();
   const { role, user } = useAuth();
   const [job, setJob] = useState(null);
   const [error, setError] = useState("");
@@ -91,7 +90,7 @@ export default function JobDetail() {
                 )
               ) : <span className="note">Verify your email before applying.</span>
             ) : role === "guest" ? (
-              <Link className="btn btn-primary" to="/login" state={{ from: location }}>Sign in to apply</Link>
+              <Link className="btn btn-primary" to={`/login?next=${encodeURIComponent(`/jobs/${job.slug}`)}`}>Sign in to apply</Link>
             ) : null
           ) : (
             <a

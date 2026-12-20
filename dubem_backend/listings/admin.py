@@ -2,9 +2,12 @@ from django.contrib import admin
 from django.db import transaction
 from django.utils import timezone
 
-from .distribution import distribute
-from .emails import send_application_status_update, send_listing_approved
 from .models import Application, DistributionLog, Listing, Organization, PostingType, Report, SavedJob
+from .tasks import (
+    distribute_listing_task,
+    send_application_status_update_task,
+    send_listing_approved_task,
+)
 
 
 @admin.register(Organization)
@@ -26,8 +29,19 @@ def approve(modeladmin, request, qs):
         l.status, l.rejection_reason = "approved", ""
         l.posted_at = l.posted_at or timezone.now()
         l.save()
-        distribute(l)
-        transaction.on_commit(lambda listing=l: send_listing_approved(listing), robust=True)
+        distribution_log = DistributionLog.objects.create(
+            listing=l,
+            platform="whatsapp",
+            status="pending",
+        )
+        transaction.on_commit(
+            lambda log_id=distribution_log.pk: distribute_listing_task.delay(log_id),
+            robust=True,
+        )
+        transaction.on_commit(
+            lambda listing_id=l.pk: send_listing_approved_task.delay(listing_id),
+            robust=True,
+        )
 
 
 @admin.action(description="Reject selected")
@@ -59,6 +73,6 @@ class ApplicationAdmin(admin.ModelAdmin):
         super().save_model(request, obj, form, change)
         if previous_status and previous_status != obj.status:
             transaction.on_commit(
-                lambda application=obj: send_application_status_update(application),
+                lambda application_id=obj.pk: send_application_status_update_task.delay(application_id),
                 robust=True,
             )

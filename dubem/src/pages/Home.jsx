@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "../navigation/router-compat.jsx";
 import { getJobs } from "../api/Jobs.js";
 import JobCard from "../features/jobs/components/JobCard.jsx";
 import useSavedJobs from "../features/jobs/hooks/useSavedJobs.js";

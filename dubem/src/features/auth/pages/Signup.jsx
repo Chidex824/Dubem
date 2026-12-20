@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "../../../navigation/router-compat.jsx";
 import Field from "../../../components/Field.jsx";
 import { signup as signupRequest } from "../../../api/client.js";
 import { useAuth } from "../../../auth/AuthContext.jsx";

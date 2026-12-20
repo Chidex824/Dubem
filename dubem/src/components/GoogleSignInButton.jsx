@@ -6,7 +6,7 @@ export default function GoogleSignInButton({ onCredential, onError }) {
   const buttonRef = useRef(null);
   const callbacks = useRef({ onCredential, onError });
   const [scriptError, setScriptError] = useState("");
-  const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim();
+  const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim();
 
   useEffect(() => {
     callbacks.current = { onCredential, onError };

@@ -1,7 +1,7 @@
-import { Link } from "react-router-dom";
+import { Link } from "../navigation/router-compat.jsx";
 
 export default function Footer() {
-  const whatsappChannelUrl = import.meta.env.VITE_WHATSAPP_CHANNEL_URL?.trim();
+  const whatsappChannelUrl = process.env.NEXT_PUBLIC_WHATSAPP_CHANNEL_URL?.trim();
 
   return (
     <footer className="site-footer">

@@ -15,11 +15,16 @@ from rest_framework.views import APIView
 
 from accounts.models import User
 
-from .distribution import distribute
-from .emails import send_application_received, send_application_status_update, send_listing_approved, send_listing_submitted
-from .models import Application, Listing, Organization, PostingType, Report, SavedJob
+from .models import Application, DistributionLog, Listing, Organization, PostingType, Report, SavedJob
 from .serializers import (ApplicationCreateSerializer, ApplicationSerializer, ListingSerializer,
                           ListingWriteSerializer, OrgSerializer, OwnerListingSerializer, ReportSerializer)
+from .tasks import (
+    distribute_listing_task,
+    send_application_received_task,
+    send_application_status_update_task,
+    send_listing_approved_task,
+    send_listing_submitted_task,
+)
 
 
 class BigPage(PageNumberPagination):
@@ -114,7 +119,10 @@ class JobList(generics.ListCreateAPIView):
         listing = Listing(organization=org, **s.validated_data)
         listing.flags = listing.compute_flags()
         listing.save()
-        transaction.on_commit(lambda: send_listing_submitted(listing), robust=True)
+        transaction.on_commit(
+            lambda listing_id=listing.pk: send_listing_submitted_task.delay(listing_id),
+            robust=True,
+        )
         return Response(OwnerListingSerializer(listing).data, status=201)
 
 
@@ -201,7 +209,10 @@ class ApplyToJob(APIView):
         except IntegrityError:
             return Response({"detail": "You have already applied to this listing."}, status=409)
 
-        transaction.on_commit(lambda: send_application_received(application), robust=True)
+        transaction.on_commit(
+            lambda application_id=application.pk: send_application_received_task.delay(application_id),
+            robust=True,
+        )
         return Response(ApplicationSerializer(application).data, status=status.HTTP_201_CREATED)
 
 
@@ -242,7 +253,10 @@ class ApplicationDetail(APIView):
         if application.status != new_status:
             application.status = new_status
             application.save(update_fields=["status", "updated_at"])
-            transaction.on_commit(lambda: send_application_status_update(application), robust=True)
+            transaction.on_commit(
+                lambda application_id=application.pk: send_application_status_update_task.delay(application_id),
+                robust=True,
+            )
         return Response(ApplicationSerializer(application).data)
 
     @staticmethod
@@ -383,8 +397,19 @@ class AdminApprove(APIView):
             listing.posted_at = timezone.now()
         listing.save()
         if not was_live:
-            distribute(listing)  # swallows its own errors: the listing is already live
-            transaction.on_commit(lambda: send_listing_approved(listing), robust=True)
+            distribution_log = DistributionLog.objects.create(
+                listing=listing,
+                platform="whatsapp",
+                status="pending",
+            )
+            transaction.on_commit(
+                lambda log_id=distribution_log.pk: distribute_listing_task.delay(log_id),
+                robust=True,
+            )
+            transaction.on_commit(
+                lambda listing_id=listing.pk: send_listing_approved_task.delay(listing_id),
+                robust=True,
+            )
         response_data = OwnerListingSerializer(listing).data
         response_data["distribution"] = {
             "whatsapp": listing.distribution.filter(platform="whatsapp")

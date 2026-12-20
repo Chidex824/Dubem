@@ -1,4 +1,6 @@
-import { NavLink, Outlet } from "react-router-dom";
+"use client";
+
+import { NavLink } from "../../../navigation/router-compat.jsx";
 import { useAuth } from "../../../auth/AuthContext.jsx";
 import Icon from "../../../components/Icon.jsx";
 
@@ -10,7 +12,7 @@ const LINKS = [
   ["/account/profile", "user", "Profile"],
 ];
 
-export default function SeekerLayout() {
+export default function SeekerLayout({ children }) {
   const { user } = useAuth();
   const firstName = user?.name?.split(" ")[0] || "there";
 
@@ -28,7 +30,7 @@ export default function SeekerLayout() {
           <div>
             <h2>Hello, {firstName}</h2>
           </div>
-          <Outlet />
+          {children}
         </div>
       </div>
     </section>

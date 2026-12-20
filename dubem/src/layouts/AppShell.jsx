@@ -1,12 +1,13 @@
-import { Outlet } from "react-router-dom";
+"use client";
+
 import SiteHeader from "./SiteHeader.jsx";
 import Footer from "./Footer.jsx";
 
-export default function AppShell() {
+export default function AppShell({ children }) {
   return (
     <div className="shell">
       <SiteHeader />
-      <main><Outlet /></main>
+      <main>{children}</main>
       <Footer />
     </div>
   );

@@ -4,11 +4,20 @@ import { getToken, logout as apiLogout, me, setToken as persistToken } from "../
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [token, setTokenState] = useState(getToken());
+  const [token, setTokenState] = useState(null);
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(Boolean(getToken()));
+  const [loading, setLoading] = useState(true);
+  const [initialized, setInitialized] = useState(false);
 
   useEffect(() => {
+    const storedToken = getToken();
+    if (storedToken) setTokenState(storedToken);
+    else setLoading(false);
+    setInitialized(true);
+  }, []);
+
+  useEffect(() => {
+    if (!initialized) return undefined;
     if (!token) {
       setUser(null);
       setLoading(false);
@@ -35,7 +44,7 @@ export function AuthProvider({ children }) {
     return () => {
       active = false;
     };
-  }, [token]);
+  }, [initialized, token]);
 
   const signIn = (nextUser, nextToken) => {
     if (nextToken) {
