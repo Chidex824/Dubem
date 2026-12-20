@@ -14,13 +14,17 @@ python manage.py runserver                            # http://localhost:8000
 python manage.py test                                 # 39 tests
 ```
 With Docker + PostgreSQL: `docker compose up --build`.
-Without Google Gmail API credentials, messages print in the terminal. To send verification,
+Without a configured email provider, messages print in the terminal. To send verification,
 password-reset, sign-in alert, application, and job-update emails through Gmail, enable the Gmail
 API in Google Cloud and configure `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
 `GOOGLE_REFRESH_TOKEN`, and `DEFAULT_FROM_EMAIL` in the backend environment. The refresh token
 must have the `https://www.googleapis.com/auth/gmail.send` scope, and the sender address must be
 the authorized Gmail account or a configured send-as alias. Keep the client secret and refresh
 token in Google Secret Manager for production; do not put them in React environment variables.
+
+Alternatively, set `RESEND_API_KEY` and `RESEND_FROM_EMAIL` to use Resend for all Django email.
+The sender must use a domain verified in Resend. Resend takes precedence over Gmail when its API
+key is set. Keep the API key only in backend environment secrets.
 
 Google sign-in uses a Google OAuth web client ID. Set `GOOGLE_CLIENT_ID` in Django and
 `VITE_GOOGLE_CLIENT_ID` in the React/Vercel environment to the same web client ID. New users who
@@ -63,7 +67,9 @@ For private profile and application CV storage, also set `AWS_ACCESS_KEY_ID`,
 `AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT_URL_S3`, `AWS_REGION=us-east-2`, and
 `AWS_S3_BUCKET=dubem-private-files`. Keep the S3 credentials in Render's environment settings,
 not in the frontend or source control. Set `GOOGLE_CLIENT_ID` for Google sign-in; Gmail API
-delivery additionally requires `GOOGLE_CLIENT_SECRET` and `GOOGLE_REFRESH_TOKEN`.
+delivery additionally requires `GOOGLE_CLIENT_SECRET` and `GOOGLE_REFRESH_TOKEN`. To send email
+through Resend, set `RESEND_API_KEY` and `RESEND_FROM_EMAIL` to a sender on a verified Resend
+domain.
 
 After deployment, set Vercel's `VITE_API_URL` to the Render HTTPS origin (origin only, no `/api`)
 and redeploy the frontend. The backend CORS origin and email `FRONTEND_URL` must match the

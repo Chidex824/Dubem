@@ -90,6 +90,8 @@ GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID", "").strip()
 GOOGLE_CLIENT_SECRET = env("GOOGLE_CLIENT_SECRET", "").strip()
 GOOGLE_REFRESH_TOKEN = env("GOOGLE_REFRESH_TOKEN", "").strip()
 GOOGLE_SENDER_EMAIL = env("GOOGLE_SENDER_EMAIL", "").strip()
+RESEND_API_KEY = env("RESEND_API_KEY", "").strip()
+RESEND_FROM_EMAIL = env("RESEND_FROM_EMAIL", "").strip()
 AWS_ACCESS_KEY_ID = env("AWS_ACCESS_KEY_ID", "").strip()
 AWS_SECRET_ACCESS_KEY = env("AWS_SECRET_ACCESS_KEY", "").strip()
 AWS_ENDPOINT_URL_S3 = env("AWS_ENDPOINT_URL_S3", "").strip()
@@ -100,7 +102,7 @@ if all((AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_ENDPOINT_URL_S3, AWS_REGIO
         "default": {"BACKEND": "accounts.storage.NeonPrivateStorage"},
         "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
     }
-DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL") or (
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL") or RESEND_FROM_EMAIL or (
     f"Dubem <{GOOGLE_SENDER_EMAIL}>"
     if GOOGLE_SENDER_EMAIL
     else "Dubem <no-reply@dubem.com>"
@@ -110,7 +112,9 @@ if bool(GOOGLE_CLIENT_SECRET) != bool(GOOGLE_REFRESH_TOKEN):
     raise RuntimeError("Set both GOOGLE_CLIENT_SECRET and GOOGLE_REFRESH_TOKEN to enable Gmail API email.")
 if GOOGLE_CLIENT_SECRET and not GOOGLE_CLIENT_ID:
     raise RuntimeError("Set GOOGLE_CLIENT_ID to enable Gmail API email.")
-if GOOGLE_CLIENT_SECRET:
+if RESEND_API_KEY:
+    EMAIL_BACKEND = "config.resend_email_backend.ResendAPIEmailBackend"
+elif GOOGLE_CLIENT_SECRET:
     EMAIL_BACKEND = "config.email_backend.GmailAPIEmailBackend"
 else:
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
