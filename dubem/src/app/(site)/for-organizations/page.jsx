@@ -1,3 +1,3 @@
 "use client";
 
-export { default } from "../../../pages/ForOrgs.jsx";
+export { default } from "../../../content-pages/ForOrgs.jsx";

@@ -63,10 +63,7 @@ export function useSearchParams() {
 
 export function useLocation() {
   const pathname = usePathname();
-  const params = useNextSearchParams();
-  const search = params.toString();
-
-  return { pathname, search: search ? `?${search}` : "" };
+  return { pathname };
 }
 
 export function Navigate({ to, replace = false }) {

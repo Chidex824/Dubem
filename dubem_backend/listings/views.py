@@ -1,6 +1,7 @@
 from datetime import timedelta
 from pathlib import Path
 
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.http import FileResponse, Http404
@@ -15,6 +16,7 @@ from rest_framework.views import APIView
 
 from accounts.models import User
 
+from .distribution import distribute
 from .models import Application, DistributionLog, Listing, Organization, PostingType, Report, SavedJob
 from .serializers import (ApplicationCreateSerializer, ApplicationSerializer, ListingSerializer,
                           ListingWriteSerializer, OrgSerializer, OwnerListingSerializer, ReportSerializer)
@@ -397,15 +399,18 @@ class AdminApprove(APIView):
             listing.posted_at = timezone.now()
         listing.save()
         if not was_live:
-            distribution_log = DistributionLog.objects.create(
-                listing=listing,
-                platform="whatsapp",
-                status="pending",
-            )
-            transaction.on_commit(
-                lambda log_id=distribution_log.pk: distribute_listing_task.delay(log_id),
-                robust=True,
-            )
+            if not listing.share_whatsapp or not settings.WHATSAPP_WEBHOOK_URL:
+                distribute(listing)
+            else:
+                distribution_log = DistributionLog.objects.create(
+                    listing=listing,
+                    platform="whatsapp",
+                    status="pending",
+                )
+                transaction.on_commit(
+                    lambda log_id=distribution_log.pk: distribute_listing_task.delay(log_id),
+                    robust=True,
+                )
             transaction.on_commit(
                 lambda listing_id=listing.pk: send_listing_approved_task.delay(listing_id),
                 robust=True,

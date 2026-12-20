@@ -1,3 +1,3 @@
 "use client";
 
-export { default } from "../../../pages/Privacy.jsx";
+export { default } from "../../../content-pages/Privacy.jsx";

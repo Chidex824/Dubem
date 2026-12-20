@@ -10,10 +10,18 @@ from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from accounts.models import User
+from accounts.tasks import send_login_alert_email_task
 from alerts.models import SavedSearch
 from alerts.sending import send_alerts
 from analytics.models import AnalyticsEvent
 from listings.models import Application, DistributionLog, Listing, Organization
+from listings.tasks import (
+    distribute_listing_task,
+    send_application_received_task,
+    send_application_status_update_task,
+    send_listing_approved_task,
+    send_listing_submitted_task,
+)
 
 
 def link_in_mail(n=-1):
@@ -137,8 +145,16 @@ class AuthTests(Base):
 
     def test_login_logout_me(self):
         self.signup()
-        with self.captureOnCommitCallbacks(execute=True):
-            r = self.client.post("/api/auth/login/", {"email": "ADA@example.com", "password": "correct-horse-battery"}, format="json")
+        with patch(
+            "accounts.views.send_login_alert_email_task.delay",
+            side_effect=send_login_alert_email_task.run,
+        ):
+            with self.captureOnCommitCallbacks(execute=True):
+                r = self.client.post(
+                    "/api/auth/login/",
+                    {"email": "ADA@example.com", "password": "correct-horse-battery"},
+                    format="json",
+                )
         self.assertEqual(r.status_code, 200)
         self.assertFalse(r.data["user"]["emailVerified"])
         self.assertEqual(mail.outbox[-1].subject, "New sign-in to your Dubem account")
@@ -147,7 +163,7 @@ class AuthTests(Base):
         self.assertEqual(self.client.post("/api/auth/logout/").status_code, 204)
         self.assertEqual(self.client.get("/api/auth/me/").status_code, 401)
 
-    def test_admin_can_sign_in_to_react_dashboard(self):
+    def test_admin_can_sign_in_to_next_dashboard(self):
         User.objects.create_superuser("admin@example.com", "correct-horse-battery", name="Dubem Admin")
         response = self.client.post(
             "/api/auth/login/",
@@ -366,8 +382,12 @@ class PostingAndModerationTests(Base):
 
     def test_post_goes_to_queue_not_public(self):
         self.org()
-        with self.captureOnCommitCallbacks(execute=True):
-            r = self.client.post("/api/jobs/", POST, format="json")
+        with patch(
+            "listings.views.send_listing_submitted_task.delay",
+            side_effect=send_listing_submitted_task.run,
+        ):
+            with self.captureOnCommitCallbacks(execute=True):
+                r = self.client.post("/api/jobs/", POST, format="json")
         self.assertEqual(r.status_code, 201, r.data)
         self.assertEqual(mail.outbox[-1].subject, "Listing received: Data Analyst")
         self.assertEqual(r.data["status"], "pending")
@@ -420,8 +440,15 @@ class PostingAndModerationTests(Base):
         self.client.credentials()
         self.admin()
         self.assertEqual(len(self.client.get("/api/admin/queue/").data), 1)
-        with self.captureOnCommitCallbacks(execute=True):
-            r = self.client.post(f"/api/admin/jobs/{slug}/approve/")
+        with patch(
+            "listings.views.distribute_listing_task.delay",
+            side_effect=distribute_listing_task.run,
+        ), patch(
+            "listings.views.send_listing_approved_task.delay",
+            side_effect=send_listing_approved_task.run,
+        ):
+            with self.captureOnCommitCallbacks(execute=True):
+                r = self.client.post(f"/api/admin/jobs/{slug}/approve/")
         self.assertEqual(r.data["status"], "approved")
         self.assertEqual(mail.outbox[-1].subject, "Your listing is live: Data Analyst")
         self.assertIsNotNone(r.data["postedAt"])
@@ -436,7 +463,15 @@ class PostingAndModerationTests(Base):
         self.client.credentials()
         self.admin()
         with override_settings(WHATSAPP_WEBHOOK_URL="http://127.0.0.1:9/hook"):
-            r = self.client.post(f"/api/admin/jobs/{slug}/approve/")
+            with patch(
+                "listings.views.distribute_listing_task.delay",
+                side_effect=distribute_listing_task.run,
+            ), patch(
+                "listings.views.send_listing_approved_task.delay",
+                side_effect=send_listing_approved_task.run,
+            ):
+                with self.captureOnCommitCallbacks(execute=True):
+                    r = self.client.post(f"/api/admin/jobs/{slug}/approve/")
         self.assertEqual(r.status_code, 200)
         self.assertEqual(Listing.objects.get().status, "approved")
         self.assertEqual(DistributionLog.objects.get().status, "failed")
@@ -491,12 +526,16 @@ class ApplicationTests(Base):
         }
 
     def test_apply_notifies_both_parties_and_owner_can_update_status(self):
-        with self.captureOnCommitCallbacks(execute=True):
-            response = self.client.post(
-                f"/api/jobs/{self.listing.slug}/apply/",
-                self.application_files(),
-                format="multipart",
-            )
+        with patch(
+            "listings.views.send_application_received_task.delay",
+            side_effect=send_application_received_task.run,
+        ):
+            with self.captureOnCommitCallbacks(execute=True):
+                response = self.client.post(
+                    f"/api/jobs/{self.listing.slug}/apply/",
+                    self.application_files(),
+                    format="multipart",
+                )
         self.assertEqual(response.status_code, 201, response.data)
         self.assertEqual(Application.objects.count(), 1)
         self.assertEqual(mail.outbox[-2].subject, "New application: Backend Developer")
@@ -507,12 +546,16 @@ class ApplicationTests(Base):
         self.assertEqual(self.client.get("/api/applications/").data[0]["applicantEmail"], self.applicant.email)
         self.assertEqual(self.client.get(f"/api/applications/{application.pk}/files/cv/").status_code, 200)
 
-        with self.captureOnCommitCallbacks(execute=True):
-            response = self.client.patch(
-                f"/api/applications/{application.pk}/",
-                {"status": Application.SHORTLISTED},
-                format="json",
-            )
+        with patch(
+            "listings.views.send_application_status_update_task.delay",
+            side_effect=send_application_status_update_task.run,
+        ):
+            with self.captureOnCommitCallbacks(execute=True):
+                response = self.client.patch(
+                    f"/api/applications/{application.pk}/",
+                    {"status": Application.SHORTLISTED},
+                    format="json",
+                )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(mail.outbox[-1].subject, "Application update: Backend Developer")
 

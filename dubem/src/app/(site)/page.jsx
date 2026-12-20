@@ -1,3 +1,3 @@
 "use client";
 
-export { default } from "../../pages/Home.jsx";
+export { default } from "../../content-pages/Home.jsx";

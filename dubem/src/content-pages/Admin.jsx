@@ -65,8 +65,12 @@ export default function Admin() {
         setNotice({ type: "warn", message: "Listing is live on the site, but WhatsApp was skipped. Check the backend webhook configuration." });
       } else if (channelStatus === "failed") {
         setNotice({ type: "warn", message: "Listing is live on the site, but WhatsApp delivery failed. Check the backend distribution log and webhook." });
+      } else if (channelStatus === "pending" && !shareRequested) {
+        setNotice({ type: "info", message: "Listing is live on the site. WhatsApp sharing was not requested." });
+      } else if (channelStatus === "pending") {
+        setNotice({ type: "info", message: "Listing is live on the site. WhatsApp delivery is processing in the background." });
       } else {
-        setNotice({ type: "info", message: "Listing was approved and is live on the site. The backend did not return a WhatsApp delivery status." });
+        setNotice({ type: "info", message: "Listing was approved and is live on the site, but no WhatsApp delivery status was returned." });
       }
       setQueue((current) => current.filter((listing) => listing.slug !== slug));
       setAnalytics((current) => current ? {

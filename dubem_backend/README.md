@@ -1,6 +1,6 @@
 # Dubem backend (Django + DRF)
 
-Built to Dubem PRD v1.2. The JSON field names match what the React app already uses.
+Built to Dubem PRD v1.2. The JSON field names match what the Next.js app already uses.
 
 ## Run locally
 ```bash
@@ -22,7 +22,7 @@ API in Google Cloud and configure `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
 `GOOGLE_REFRESH_TOKEN`, and `DEFAULT_FROM_EMAIL` in the backend environment. The refresh token
 must have the `https://www.googleapis.com/auth/gmail.send` scope, and the sender address must be
 the authorized Gmail account or a configured send-as alias. Keep the client secret and refresh
-token in Google Secret Manager for production; do not put them in React environment variables.
+token in Google Secret Manager for production; do not put them in frontend environment variables.
 
 Alternatively, set `RESEND_API_KEY` and `RESEND_FROM_EMAIL` to use Resend for all Django email.
 The sender must use a domain verified in Resend. Resend takes precedence over Gmail when its API
@@ -34,7 +34,7 @@ sign in with Google get seeker accounts; organizations should use the standard o
 signup flow. Google sign-in confirms the email address with Google's verified ID token.
 
 In Google Cloud Console, enable the Gmail API and create a Web application OAuth client. Add the
-React app's development and production origins as authorized JavaScript origins. To obtain the
+Next.js app's development and production origins as authorized JavaScript origins. To obtain the
 Gmail refresh token, authorize the sender account for the `gmail.send` scope using that OAuth
 client (for example, through Google's OAuth 2.0 Playground with your own client credentials).
 If using the Playground, add `https://developers.google.com/oauthplayground` as an authorized
@@ -106,7 +106,7 @@ WhatsApp delivery status (`pending` until the worker finishes). The separate Dja
 For the Vercel frontend, set `NEXT_PUBLIC_API_URL` to the public HTTPS origin of the deployed
 Django backend (do not include `/api`) and redeploy. Never use `localhost` as the production API URL.
 
-Create admin users with `python manage.py createsuperuser`; public signup only creates seeker or organization accounts. Those admin accounts can sign in to the React dashboard with the same credentials.
+Create admin users with `python manage.py createsuperuser`; public signup only creates seeker or organization accounts. Those admin accounts can sign in to the Next.js dashboard with the same credentials.
 
 New seeker and organization accounts are signed in immediately, but their email remains unverified until they use the verification link. Verification emails continue to be sent, and verification-gated actions stay protected. Without Gmail API credentials, the link is printed in the Django terminal. Google sign-in is available on `/login`; Google-created accounts are seekers and are email-verified by Google.
 
@@ -127,8 +127,8 @@ New seeker and organization accounts are signed in immediately, but their email 
 | GET `/api/alerts/unsubscribe/<token>/` | anyone | one-click unsubscribe |
 | POST `/api/events/` `{slug,type:view\|apply_click,source}` | anyone | analytics |
 | POST `/api/auth/signup/` `login/` `google/` `logout/` `resend/` `password-reset/` `password-reset/confirm/` · GET/PATCH/DELETE `/api/auth/me/` · GET/PUT/DELETE `/api/auth/profile-cv/` and GET `/api/auth/profile-cv/file/` | | accounts |
-| GET `/api/auth/verify/?token=` | email link | verifies, redirects to `/signup?status=verified\|expired` |
-| GET `/api/admin/queue/` · POST `/api/admin/jobs/<slug>/approve\|reject/` | admin | moderation (reject needs `reason`); approval returns `distribution.whatsapp` (`ok`, `skipped`, or `failed`) |
+| GET `/api/auth/verify/?token=` | email link | verifies, redirects to `/verify-email?status=verified\|expired` |
+| GET `/api/admin/queue/` · POST `/api/admin/jobs/<slug>/approve\|reject/` | admin | moderation (reject needs `reason`); approval returns `distribution.whatsapp` (`pending`, `ok`, `skipped`, or `failed`) |
 | GET `/api/admin/analytics/?days=` · `/api/admin/orgs/` · POST `/api/admin/orgs/<slug>/verify\|unverify\|suspend\|unsuspend/` | admin | analytics, org verification |
 
 Auth header: `Authorization: Token <token>` (returned by signup/login).

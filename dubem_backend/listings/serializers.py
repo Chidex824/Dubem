@@ -7,7 +7,7 @@ HTTPS_OR_MAILTO = ("https://", "http://", "mailto:")
 
 
 class ListingSerializer(serializers.ModelSerializer):
-    """Public shape. Field names match what the React app already uses (src/api/jobs.js)."""
+    """Public shape. Field names match the frontend API client."""
     org = serializers.CharField(source="organization.name")
     orgSlug = serializers.CharField(source="organization.slug")
     verified = serializers.BooleanField(source="organization.verified")

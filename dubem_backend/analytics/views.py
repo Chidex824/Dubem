@@ -27,7 +27,7 @@ def visitor_hash(request):
 
 
 class RecordEvent(APIView):
-    """Called by the React app: {slug, type: "view"|"apply_click", source}. Always answers 204 so it never breaks a page."""
+    """Called by the frontend: {slug, type: "view"|"apply_click", source}. Always answers 204."""
     permission_classes = [AllowAny]
     authentication_classes = []
     throttle_scope = "event"

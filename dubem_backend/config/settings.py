@@ -18,7 +18,7 @@ if not DEBUG and SECRET_KEY.startswith("dev-only"):
     raise RuntimeError("Set SECRET_KEY when DEBUG is off")
 ALLOWED_HOSTS = [h for h in env("ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",") if h]
 
-# Where the React app lives. Used in links inside emails and for CORS.
+# Where the frontend lives. Used in links inside emails and for CORS.
 FRONTEND_URL = env("FRONTEND_URL", "https://www.dubem-iota.vercel.app").rstrip("/")
 CORS_ORIGINS = [origin.strip() for origin in env("CORS_ORIGINS", FRONTEND_URL).split(",") if origin.strip()]
 if DEBUG:

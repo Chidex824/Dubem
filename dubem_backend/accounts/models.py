@@ -49,7 +49,7 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     @property
     def role(self):
-        """The four roles the React app understands (guest is "no user")."""
+        """The four roles the frontend understands (guest is "no user")."""
         if self.is_staff:
             return "admin"
         return self.account_type

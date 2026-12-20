@@ -1,3 +1,5 @@
+"use client";
+
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { getToken, logout as apiLogout, me, setToken as persistToken } from "../api/client.js";
 

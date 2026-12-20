@@ -12,7 +12,12 @@ export default function Login() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const nextPath = params.get("next");
-  const from = nextPath?.startsWith("/") && !nextPath.startsWith("//") ? nextPath : null;
+  const from = (() => {
+    if (!nextPath?.startsWith("/")) return null;
+    const url = new URL(nextPath, "https://dubem.invalid");
+    if (url.origin !== "https://dubem.invalid") return null;
+    return `${url.pathname}${url.search}${url.hash}`;
+  })();
 
   const [form, setForm] = useState({ email: "", password: "" });
   const [error, setError] = useState("");

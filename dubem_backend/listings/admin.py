@@ -1,7 +1,9 @@
 from django.contrib import admin
+from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from .distribution import distribute
 from .models import Application, DistributionLog, Listing, Organization, PostingType, Report, SavedJob
 from .tasks import (
     distribute_listing_task,
@@ -29,15 +31,18 @@ def approve(modeladmin, request, qs):
         l.status, l.rejection_reason = "approved", ""
         l.posted_at = l.posted_at or timezone.now()
         l.save()
-        distribution_log = DistributionLog.objects.create(
-            listing=l,
-            platform="whatsapp",
-            status="pending",
-        )
-        transaction.on_commit(
-            lambda log_id=distribution_log.pk: distribute_listing_task.delay(log_id),
-            robust=True,
-        )
+        if not l.share_whatsapp or not settings.WHATSAPP_WEBHOOK_URL:
+            distribute(l)
+        else:
+            distribution_log = DistributionLog.objects.create(
+                listing=l,
+                platform="whatsapp",
+                status="pending",
+            )
+            transaction.on_commit(
+                lambda log_id=distribution_log.pk: distribute_listing_task.delay(log_id),
+                robust=True,
+            )
         transaction.on_commit(
             lambda listing_id=l.pk: send_listing_approved_task.delay(listing_id),
             robust=True,
