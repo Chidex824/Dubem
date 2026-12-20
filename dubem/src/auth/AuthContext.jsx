@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { getToken, logout as apiLogout, me, setToken as persistToken } from "../api/client.js";
 
 const AuthContext = createContext(null);
@@ -45,6 +45,12 @@ export function AuthProvider({ children }) {
     setUser(nextUser);
   };
 
+  const refreshUser = useCallback(async () => {
+    const updatedUser = await me();
+    setUser(updatedUser);
+    return updatedUser;
+  }, []);
+
   const signOut = async () => {
     try {
       await apiLogout();
@@ -63,6 +69,7 @@ export function AuthProvider({ children }) {
     loading,
     signIn,
     signOut,
+    refreshUser,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

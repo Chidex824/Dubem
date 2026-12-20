@@ -17,6 +17,8 @@ class Organization(models.Model):
     name = models.CharField(max_length=160)
     slug = models.SlugField(max_length=80, unique=True)
     company_email = models.EmailField(blank=True)
+    company_email_verified = models.BooleanField(default=False)
+    company_email_verified_at = models.DateTimeField(null=True, blank=True)
     website = models.URLField(blank=True)
     country = models.CharField(max_length=100, blank=True)
     state_province = models.CharField(max_length=100, blank=True)

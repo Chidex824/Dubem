@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import Icon from "../../../components/Icon.jsx";
 import Field from "../../../components/Field.jsx";
-import EmailVerificationNotice from "../../../components/EmailVerificationNotice.jsx";
 import { useAuth } from "../../../auth/AuthContext.jsx";
 import {
   applications,
@@ -137,7 +136,6 @@ export default function Post() {
 
   return (
     <section className="panel pad">
-      {!user?.emailVerified && <EmailVerificationNotice />}
       <div className="post">
         <div>
           <h2>Post an opportunity</h2>
@@ -224,7 +222,7 @@ export default function Post() {
             {error && <div className="banner banner-bad" role="alert"><div>{error}</div></div>}
 
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-              <button className="btn btn-primary" type="submit" disabled={submitting || !user?.emailVerified}>
+              <button className="btn btn-primary" type="submit" disabled={submitting || !user?.organization?.companyEmailVerified}>
                 {submitting ? "Submitting..." : "Submit for review"}
               </button>
             </div>

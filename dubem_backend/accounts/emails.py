@@ -7,14 +7,25 @@ from .tokens import make_reset_token, make_verify_token
 def send_verification_email(user, request=None):
     token = make_verify_token(user)
     base = (request.build_absolute_uri("/api/auth/verify/") if request else f"{settings.FRONTEND_URL}/api/auth/verify/")
-    link = f"{base}?token={token}"
-    send_mail(
-        "Confirm your Dubem email",
-        f"Hi {user.name},\n\nConfirm your email to finish setting up your Dubem account:\n{link}\n\n"
-        "The link works for 48 hours. If you did not sign up, ignore this email.\n\nDubem\n"
-        "Reminder: a real employer never asks you to pay to get a job.",
-        settings.DEFAULT_FROM_EMAIL, [user.email],
-    )
+    if user.account_type == user.ORG:
+        organization = user.organization
+        link = f"{base}?token={token}&kind=company&role=org"
+        send_mail(
+            "Verify your organization's email for Dubem",
+            f"Hi {user.name},\n\nVerify {organization.company_email} to confirm you can receive email "
+            f"for {organization.name}:\n{link}\n\nThe link expires in 48 hours. This verifies the "
+            "organization email only; it does not replace Dubem's organization review.\n\nDubem",
+            settings.DEFAULT_FROM_EMAIL, [organization.company_email],
+        )
+    else:
+        link = f"{base}?token={token}&kind=account&role=seeker"
+        send_mail(
+            "Verify your email for Dubem",
+            f"Hi {user.name},\n\nVerify your email to activate applying, saving jobs, and alerts:\n"
+            f"{link}\n\nThe link expires in 48 hours. If you did not sign up, ignore this email.\n\n"
+            "Dubem\nReminder: a real employer never asks you to pay to get a job.",
+            settings.DEFAULT_FROM_EMAIL, [user.email],
+        )
 
 
 def send_reset_email(user):

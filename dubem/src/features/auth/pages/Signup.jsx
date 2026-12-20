@@ -6,7 +6,6 @@ import { useAuth } from "../../../auth/AuthContext.jsx";
 
 export default function Signup() {
   const [params] = useSearchParams();
-  const status = params.get("status");
   const navigate = useNavigate();
   const { signIn } = useAuth();
 
@@ -49,7 +48,7 @@ export default function Signup() {
 
       const result = await signupRequest(payload);
       signIn(result.user, result.token);
-      navigate(result.user.role === "org" ? "/organization/listings" : "/account/applications", { replace: true });
+      navigate("/verify-email?status=sent", { replace: true });
     } catch (err) {
       setError(err.message || "Could not create your account.");
     } finally {
@@ -70,10 +69,6 @@ export default function Signup() {
         <div className="auth-content">
           <h2>Create your account</h2>
           <p className="note">One account for saved jobs and alerts, or to post opportunities for your organization.</p>
-
-          {status === "verified" && (
-            <div className="banner banner-ok"><div><b>Email verified.</b> You can now sign in and continue.</div></div>
-          )}
 
           <form className="form" onSubmit={submit}>
             <div className="role" role="group" aria-label="Account type">

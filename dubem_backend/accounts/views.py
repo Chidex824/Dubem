@@ -83,23 +83,39 @@ class VerifyView(APIView):
 
     def _verify(self, token):
         try:
-            user = read_verify_token(token or "")
+            user, kind = read_verify_token(token or "")
         except (signing.BadSignature, User.DoesNotExist):
             return None
-        if not user.email_verified:
+        if kind == "company":
+            organization = user.organization
+            if not organization.company_email_verified:
+                organization.company_email_verified = True
+                organization.company_email_verified_at = timezone.now()
+                organization.save(update_fields=["company_email_verified", "company_email_verified_at"])
+        elif not user.email_verified:
             user.email_verified, user.email_verified_at = True, timezone.now()
             user.save(update_fields=["email_verified", "email_verified_at"])
-        return user
+        return user, kind
 
     def get(self, request):
-        ok = self._verify(request.query_params.get("token"))
-        return HttpResponseRedirect(f"{settings.FRONTEND_URL}/verify-email?status={'verified' if ok else 'expired'}")
+        result = self._verify(request.query_params.get("token"))
+        status_name = "verified" if result else "expired"
+        requested_role = request.query_params.get("role")
+        role = (
+            "org" if result and result[0].account_type == User.ORG
+            else requested_role if requested_role in ("org", "seeker")
+            else "seeker"
+        )
+        kind = result[1] if result else ("company" if request.query_params.get("kind") == "company" else "account")
+        return HttpResponseRedirect(
+            f"{settings.FRONTEND_URL}/verify-email?status={status_name}&role={role}&kind={kind}"
+        )
 
     def post(self, request):
-        user = self._verify(request.data.get("token"))
-        if not user:
+        result = self._verify(request.data.get("token"))
+        if not result:
             return Response({"detail": "This link is invalid or has expired."}, status=400)
-        return Response({"user": user_payload(user)})
+        return Response({"user": user_payload(result[0])})
 
 
 class ResendView(APIView):
@@ -108,10 +124,16 @@ class ResendView(APIView):
 
     def post(self, request):
         # Same answer whether or not the address exists, so this cannot be used to probe accounts.
-        email = (request.data.get("email") or (request.user.email if request.user.is_authenticated else "")).lower()
-        user = User.objects.filter(email=email, email_verified=False, is_active=True).first()
+        email = (request.data.get("email") or (request.user.email if request.user.is_authenticated else "")).strip().lower()
+        user = User.objects.filter(email=email, is_active=True).first()
         if user:
-            send_verification_email(user, request)
+            needs_verification = (
+                not getattr(user, "organization", None).company_email_verified
+                if user.account_type == User.ORG and getattr(user, "organization", None)
+                else user.account_type == User.SEEKER and not user.email_verified
+            )
+            if needs_verification:
+                send_verification_email(user, request)
         return Response({"detail": "If that account needs verifying, a new email is on its way."})
 
 

@@ -48,6 +48,20 @@ class IsOrgAccount(BasePermission):
         return bool(u.is_authenticated and hasattr(u, "organization"))
 
 
+class VerifiedOrgEmail(BasePermission):
+    message = "Verify your company's email before posting. Check the company inbox for the link."
+
+    def has_permission(self, request, view):
+        user = request.user
+        organization = getattr(user, "organization", None)
+        return bool(
+            user.is_authenticated
+            and user.account_type == User.ORG
+            and organization
+            and organization.company_email_verified
+        )
+
+
 def public_listings():
     today = timezone.localdate()
     return (Listing.objects.filter(status=Listing.APPROVED)
@@ -76,7 +90,7 @@ class JobList(generics.ListCreateAPIView):
 
     def get_permissions(self):
         if self.request.method == "POST":
-            return [VerifiedUser(), IsOrgAccount()]
+            return [IsOrgAccount(), VerifiedOrgEmail()]
         return [AllowAny()]
 
     def get_throttles(self):

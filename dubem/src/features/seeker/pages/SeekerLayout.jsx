@@ -1,6 +1,5 @@
 import { NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "../../../auth/AuthContext.jsx";
-import EmailVerificationNotice from "../../../components/EmailVerificationNotice.jsx";
 import Icon from "../../../components/Icon.jsx";
 
 const LINKS = [
@@ -28,9 +27,6 @@ export default function SeekerLayout() {
         <div className="acct-main">
           <div>
             <h2>Hello, {firstName}</h2>
-            {user?.emailVerified
-              ? <div className="banner banner-ok" style={{ marginTop: 10, display: "inline-flex" }}><Icon name="shield" />Email verified</div>
-              : <EmailVerificationNotice />}
           </div>
           <Outlet />
         </div>

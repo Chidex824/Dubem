@@ -21,6 +21,11 @@ export default function SiteHeader() {
     .some((path) => location.pathname === path || location.pathname.startsWith(`${path}/`));
   const showBrowseLinks = !loading && role !== "org";
   const postJobPath = role === "org" ? "/organization/listings#post-form" : "/signup?role=hire";
+  const needsEmailVerification = Boolean(user) && (
+    role === "org"
+      ? !user.organization?.companyEmailVerified
+      : role === "seeker" && !user.emailVerified
+  );
 
   const initials = user ? user.name.split(" ").map((w) => w[0]).slice(0, 2).join("") : "";
   const setOpen = useCallback((name) => {
@@ -70,6 +75,35 @@ export default function SiteHeader() {
         )}
 
         <div className="nav-actions">
+          {needsEmailVerification && (
+            <div className="notification-wrap">
+              <button
+                className="notification-button"
+                type="button"
+                aria-label={role === "org" ? "Notifications: verify company email" : "Notifications: verify email"}
+                aria-expanded={open === "notifications"}
+                aria-controls="verification-notification"
+                onClick={() => toggle("notifications")}
+              >
+                <Icon name="bell" />
+                <span className="notification-dot" aria-hidden="true" />
+              </button>
+              {open === "notifications" && (
+                <div className="notification-menu" id="verification-notification" role="region" aria-label="Notifications">
+                  <b>{role === "org" ? "Verify your company email" : "Verify your email"}</b>
+                  <p>
+                    {role === "org"
+                      ? `Check ${user.organization?.companyEmail || "your company inbox"} to verify your organization email.`
+                      : `Check ${user.email} to verify your account and unlock seeker features.`}
+                  </p>
+                  <Link className="btn btn-primary btn-sm" to="/verify-email" onClick={() => setOpen(null)}>
+                    View notification
+                  </Link>
+                </div>
+              )}
+            </div>
+          )}
+
           {role === "guest" && (
             <span className="nav-pair">
               <Link className="btn btn-ghost btn-sm" to="/login">Sign in</Link>

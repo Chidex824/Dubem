@@ -11,13 +11,33 @@ UNSUB_SALT = "dubem.unsub"
 
 
 def make_verify_token(user):
-    return signing.dumps({"u": user.pk, "e": user.email}, salt=VERIFY_SALT)
+    if user.account_type == User.ORG:
+        return signing.dumps(
+            {"u": user.pk, "e": user.organization.company_email, "kind": "company"},
+            salt=VERIFY_SALT,
+        )
+    return signing.dumps({"u": user.pk, "e": user.email, "kind": "account"}, salt=VERIFY_SALT)
 
 
 def read_verify_token(token):
-    """Returns the user, or raises signing.BadSignature / SignatureExpired / User.DoesNotExist."""
+    """Returns (user, verification kind), or raises for invalid or expired links."""
     data = signing.loads(token, salt=VERIFY_SALT, max_age=settings.VERIFY_TOKEN_MAX_AGE)
-    return User.objects.get(pk=data["u"], email=data["e"])
+    user = User.objects.get(pk=data["u"])
+    kind = data.get("kind", "account")
+    if kind == "company":
+        organization = getattr(user, "organization", None)
+        if (
+            user.account_type != User.ORG
+            or organization is None
+            or organization.company_email.lower() != data["e"].lower()
+        ):
+            raise User.DoesNotExist
+    elif kind == "account":
+        if user.email.lower() != data["e"].lower():
+            raise User.DoesNotExist
+    else:
+        raise signing.BadSignature("Invalid verification kind.")
+    return user, kind
 
 
 def make_reset_token(user):

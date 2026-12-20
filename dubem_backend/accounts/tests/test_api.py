@@ -101,6 +101,25 @@ class AuthTests(Base):
         self.assertEqual(org.city, "Accra")
         self.assertEqual(org.address, "1 Independence Avenue")
 
+    def test_hiring_verification_targets_company_email_only(self):
+        response = self.signup(
+            "hr@co.com", hiring=True, organization="Co Ltd", company_email="careers@co.com",
+            country="Ghana", state_province="Greater Accra", city="Accra",
+            address="1 Independence Avenue",
+        )
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertFalse(response.data["user"]["emailVerified"])
+        self.assertFalse(response.data["user"]["organization"]["companyEmailVerified"])
+        self.assertEqual(mail.outbox[0].to, ["careers@co.com"])
+
+        verified = self.client.get(link_in_mail())
+        self.assertIn("role=org", verified["Location"])
+        self.assertIn("kind=company", verified["Location"])
+        user = User.objects.get(email="hr@co.com")
+        user.refresh_from_db()
+        self.assertFalse(user.email_verified)
+        self.assertTrue(user.organization.company_email_verified)
+
     def test_hiring_requires_organization_name(self):
         self.assertEqual(self.signup("hr@co.com", hiring=True).status_code, 400)
 
@@ -304,7 +323,7 @@ class PostingAndModerationTests(Base):
             address="1 Independence Avenue",
         )
         if verified_email:
-            User.objects.filter(email="hr@co.com").update(email_verified=True)
+            Organization.objects.filter(owner__email="hr@co.com").update(company_email_verified=True)
         self.auth(r.data["token"])
 
     def test_visitor_and_seeker_cannot_post(self):
@@ -312,8 +331,9 @@ class PostingAndModerationTests(Base):
         self.verified_user("seeker@x.com")
         self.assertEqual(self.client.post("/api/jobs/", POST, format="json").status_code, 403)
 
-    def test_unverified_email_cannot_post(self):
+    def test_unverified_company_email_cannot_post(self):
         self.org(verified_email=False)
+        User.objects.filter(email="hr@co.com").update(email_verified=True)
         self.assertEqual(self.client.post("/api/jobs/", POST, format="json").status_code, 403)
 
     def test_post_goes_to_queue_not_public(self):

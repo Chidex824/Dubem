@@ -128,10 +128,21 @@ class OrgSerializer(serializers.ModelSerializer):
     class Meta:
         model = Organization
         fields = [
-            "name", "slug", "company_email", "website", "country", "state_province",
-            "city", "address", "description", "logo_url", "verified", "suspended",
+            "name", "slug", "company_email", "company_email_verified", "company_email_verified_at",
+            "website", "country", "state_province", "city", "address", "description", "logo_url",
+            "verified", "suspended",
         ]
-        read_only_fields = ["slug", "verified", "suspended"]
+        read_only_fields = ["slug", "company_email_verified", "company_email_verified_at", "verified", "suspended"]
+
+    def validate_company_email(self, value):
+        return value.strip().lower()
+
+    def update(self, instance, validated_data):
+        company_email = validated_data.get("company_email")
+        if company_email is not None and company_email.lower() != instance.company_email.lower():
+            instance.company_email_verified = False
+            instance.company_email_verified_at = None
+        return super().update(instance, validated_data)
 
 
 class ReportSerializer(serializers.ModelSerializer):

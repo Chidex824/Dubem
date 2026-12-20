@@ -9,7 +9,11 @@ def user_payload(user):
     return {
         "id": user.pk, "name": user.name, "email": user.email, "role": user.role,
         "emailVerified": user.email_verified,
-        "organization": {"name": org.name, "slug": org.slug, "verified": org.verified} if org else None,
+        "organization": {
+            "name": org.name, "slug": org.slug, "verified": org.verified,
+            "companyEmail": org.company_email,
+            "companyEmailVerified": org.company_email_verified,
+        } if org else None,
     }
 
 
