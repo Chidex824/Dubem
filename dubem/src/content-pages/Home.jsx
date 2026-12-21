@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "../navigation/router-compat.jsx";
-import { getJobs, suggestJobs } from "../api/Jobs.js";
+import { getJobs } from "../api/Jobs.js";
 import JobCard from "../features/jobs/components/JobCard.jsx";
+import Search from "../features/jobs/components/search.jsx";
 import useSavedJobs from "../features/jobs/hooks/useSavedJobs.js";
 import Icon from "../components/Icon.jsx";
 import { useAuth } from "../auth/AuthContext.jsx";
@@ -22,23 +23,6 @@ export default function Home() {
   const [region, setRegion] = useState("");
   const [type, setType] = useState("");
   const [jobs, setJobs] = useState([]);
-  const [suggestions, setSuggestions] = useState([]);
-
-  useEffect(() => {
-    const trimmed = q.trim();
-    if (trimmed.length < 2) return undefined;
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      suggestJobs(trimmed, { signal: controller.signal })
-        .then(setSuggestions)
-        .catch(() => {});
-    }, 200);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [q]);
-  const visibleSuggestions = q.trim().length >= 2 ? suggestions : [];
   const typeCounts = jobs.reduce((counts, job) => {
     counts[job.type] = (counts[job.type] || 0) + 1;
     return counts;
@@ -68,12 +52,11 @@ export default function Home() {
     };
   }, []);
 
-  function search(e) {
-    e.preventDefault();
+  function search({ q: submittedQ = q, region: submittedRegion = region, type: submittedType = type } = {}) {
     const p = new URLSearchParams();
-    if (q) p.set("q", q);
-    if (region) p.set("region", region);
-    if (type) p.set("type", type);
+    if (submittedQ) p.set("q", submittedQ);
+    if (submittedRegion) p.set("region", submittedRegion);
+    if (submittedType) p.set("type", submittedType);
     navigate(`/opportunities${p.toString() ? `?${p}` : ""}`);
   }
 
@@ -85,34 +68,19 @@ export default function Home() {
           <h1>Find opportunities that <span>fit your life.</span></h1>
           <p className="sub">Search real listings in Nigeria and around the world. Every organization is checked before it can post.</p>
 
-          <form className="searchbar" role="search" onSubmit={search}>
-            <label className="sr" htmlFor="q">Search</label>
-            <input className="input" id="q" type="search" list="home-q-suggestions" autoComplete="off"
-                   placeholder="Job title, skill or organization"
-                   value={q} onChange={(e) => setQ(e.target.value)} />
-            <datalist id="home-q-suggestions">
-              {visibleSuggestions.map((s) => (
-                <option key={s.slug} value={s.title}>{s.org ? `${s.title} — ${s.org}` : s.title}</option>
-              ))}
-            </datalist>
-
-            <label className="sr" htmlFor="region">Region</label>
-            <select className="select" id="region" value={region} onChange={(e) => setRegion(e.target.value)}>
-              <option value="">Anywhere</option>
-              {REGIONS.map((r) => <option key={r}>{r}</option>)}
-            </select>
-
-            <label className="sr" htmlFor="ptype">Type</label>
-            <select className="select" id="ptype" value={type} onChange={(e) => setType(e.target.value)}>
-              <option value="">All types</option>
-              <option value="job">Jobs</option>
-              <option value="internship">Internships</option>
-              <option value="fellowship">Fellowships</option>
-              <option value="volunteer">Volunteer</option>
-            </select>
-
-            <button className="btn btn-primary" type="submit"><Icon name="search" />Search</button>
-          </form>
+          <Search
+            q={q}
+            region={region}
+            type={type}
+            showType
+            inputId="q"
+            regionId="region"
+            typeId="ptype"
+            onQueryChange={setQ}
+            onRegionChange={setRegion}
+            onTypeChange={setType}
+            onSubmit={search}
+          />
 
           <div className="regions" role="group" aria-label="Quick regions">
             {REGIONS.map((r) => (

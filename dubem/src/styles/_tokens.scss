@@ -1,0 +1,68 @@
+// Dubem design tokens — brand blues, neutrals, status colors, and typography.
+$blue-950: #0A1B4D;
+$blue-800: #12348F;
+$blue-600: #1F4FE0;
+$blue-500: #3A6BFF;
+$blue-200: #C9D8FF;
+$blue-100: #E3EBFF;
+$blue-50: #F3F6FF;
+
+$white: #FFFFFF;
+$ink: $blue-950;
+$muted: #55648F;
+$line: #D5DEF5;
+
+$hero-surface: #EEF3FF;
+$hero-border: #D9E4FF;
+$hero-subtext: #DCE6FF;
+$hero-copy: #53617D;
+$section-tint: #F7F9FC;
+
+$amber-bg: #FFF4D6;
+$amber-ink: #7A5200;
+$red-bg: #FFE9E9;
+$red-ink: #9A1F1F;
+$red-dot: #D92D20;
+$green-bg: #E2F6EA;
+$green-ink: #146B3A;
+
+$font-display: 'Bricolage Grotesque', 'Segoe UI', system-ui, sans-serif;
+$font-body: 'Figtree', 'Segoe UI', system-ui, sans-serif;
+
+$radius-sm: 8px;
+$radius-md: 10px;
+$radius-lg: 14px;
+$radius-xl: 16px;
+
+@mixin focus-ring($color: var(--blue-500), $offset: 2px) {
+  outline: 3px solid $color;
+  outline-offset: $offset;
+}
+
+@mixin pill-variant($bg, $fg) {
+  background: $bg;
+  color: $fg;
+}
+
+:root {
+  --blue-950: #{$blue-950};
+  --blue-800: #{$blue-800};
+  --blue-600: #{$blue-600};
+  --blue-500: #{$blue-500};
+  --blue-200: #{$blue-200};
+  --blue-100: #{$blue-100};
+  --blue-50: #{$blue-50};
+  --white: #{$white};
+  --ink: #{$ink};
+  --muted: #{$muted};
+  --line: #{$line};
+  --amber-bg: #{$amber-bg};
+  --amber-ink: #{$amber-ink};
+  --red-bg: #{$red-bg};
+  --red-ink: #{$red-ink};
+  --green-bg: #{$green-bg};
+  --green-ink: #{$green-ink};
+  --font-display: #{$font-display};
+  --font-body: #{$font-body};
+  color-scheme: light;
+}
