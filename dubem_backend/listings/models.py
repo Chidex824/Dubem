@@ -5,8 +5,8 @@ from pathlib import Path
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import models
-from django.db.models.signals import post_delete
+from django.db import models, transaction
+from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 from django.utils import timezone
 from django.utils.text import slugify
@@ -200,3 +200,22 @@ class DistributionLog(models.Model):
     status = models.CharField(max_length=10)  # ok | failed | skipped
     error = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+@receiver(post_save, sender=Listing)
+def sync_listing_to_elasticsearch(sender, instance, **kwargs):
+    from .search import index_listing, is_elasticsearch_configured
+
+    if not is_elasticsearch_configured():
+        return
+    transaction.on_commit(lambda listing=instance: index_listing(listing), robust=True)
+
+
+@receiver(post_delete, sender=Listing)
+def remove_listing_from_elasticsearch(sender, instance, **kwargs):
+    from .search import delete_listing_from_index, is_elasticsearch_configured
+
+    if not is_elasticsearch_configured():
+        return
+    listing_id = instance.pk
+    transaction.on_commit(lambda pk=listing_id: delete_listing_from_index(pk), robust=True)

@@ -39,17 +39,33 @@ function prepare(raw) {
   };
 }
 
-export async function getJobs() {
+export async function getJobs(filters = {}, { signal } = {}) {
   const all = [];
-  let url = `${API}/api/jobs/?page_size=200`;
+  const params = new URLSearchParams({ page_size: "200" });
+  for (const key of ["q", "region", "type", "mode", "country", "days"]) {
+    const val = filters[key];
+    if (val !== undefined && val !== null && String(val).trim() !== "") {
+      params.set(key, String(val).trim());
+    }
+  }
+  let url = `${API}/api/jobs/?${params.toString()}`;
   while (url) {
-    const res = await fetch(url);
+    const res = await fetch(url, { signal });
     if (!res.ok) throw new Error(`Could not load listings (${res.status})`);
     const page = await res.json();
     all.push(...page.results);
     url = page.next;
   }
   return all.map(prepare);
+}
+
+export async function suggestJobs(q, { signal } = {}) {
+  const query = String(q || "").trim();
+  if (!query) return [];
+  const res = await fetch(`${API}/api/jobs/suggest/?q=${encodeURIComponent(query)}`, { signal });
+  if (!res.ok) return [];
+  const data = await res.json();
+  return Array.isArray(data.results) ? data.results : [];
 }
 
 export async function getJob(slug) {

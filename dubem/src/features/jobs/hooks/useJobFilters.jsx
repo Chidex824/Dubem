@@ -4,27 +4,58 @@ import { getJobs } from "../../../api/Jobs.js";
 
 export default function useJobFilters(type) {
   const [params, setParams] = useSearchParams();
-  const [jobs, setJobs] = useState([]);
-
-  useEffect(() => {
-    let active = true;
-    getJobs()
-      .then((data) => {
-        if (active) setJobs(data);
-      })
-      .catch(() => {
-        if (active) setJobs([]);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+  const [shown, setShown] = useState([]);
+  const [loadedKey, setLoadedKey] = useState(null);
 
   const q = params.get("q") || "";
   const region = params.get("region") || "";
-  const list = (key) => (params.get(key) ? params.get(key).split(",") : []);
-  const types = type ? [type] : list("type");
-  const modes = list("mode");
+  const typeParam = params.get("type") || "";
+  const modeParam = params.get("mode") || "";
+  const list = (raw) => (raw ? raw.split(",").filter(Boolean) : []);
+  const types = type ? [type] : list(typeParam);
+  const modes = list(modeParam);
+  const typesKey = types.join(",");
+  const modesKey = modes.join(",");
+
+  const [debouncedQ, setDebouncedQ] = useState(q);
+  const filterKey = `${debouncedQ}|${region}|${typesKey}|${modesKey}`;
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedQ(q), 250);
+    return () => clearTimeout(timer);
+  }, [q]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    getJobs(
+      {
+        q: debouncedQ,
+        region,
+        type: typesKey,
+        mode: modesKey,
+      },
+      { signal: controller.signal },
+    )
+      .then((data) => {
+        if (active) {
+          setShown(data);
+          setLoadedKey(filterKey);
+        }
+      })
+      .catch((err) => {
+        if (active && err.name !== "AbortError") {
+          setShown([]);
+          setLoadedKey(filterKey);
+        }
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [debouncedQ, region, typesKey, modesKey, filterKey]);
+
+  const loading = loadedKey !== filterKey;
 
   function setParam(key, value) {
     const next = new URLSearchParams(params);
@@ -33,17 +64,10 @@ export default function useJobFilters(type) {
   }
 
   function toggleInList(key, value) {
-    const current = list(key);
+    const current = list(params.get(key) || "");
     const updated = current.includes(value) ? current.filter((v) => v !== value) : [...current, value];
     setParam(key, updated.join(","));
   }
 
-  const shown = jobs.filter((j) =>
-    (!types.length || types.includes(j.type)) &&
-    (!modes.length || modes.includes(j.mode)) &&
-    (!region || j.region === region) &&
-    (!q || `${j.title} ${j.org} ${j.location}`.toLowerCase().includes(q.toLowerCase()))
-  );
-
-  return { q, region, types, modes, shown, setParam, toggleInList, lockedType: !!type };
+  return { q, region, types, modes, shown, loading, setParam, toggleInList, lockedType: !!type };
 }

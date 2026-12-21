@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "../navigation/router-compat.jsx";
-import { getJobs } from "../api/Jobs.js";
+import { getJobs, suggestJobs } from "../api/Jobs.js";
 import JobCard from "../features/jobs/components/JobCard.jsx";
 import useSavedJobs from "../features/jobs/hooks/useSavedJobs.js";
 import Icon from "../components/Icon.jsx";
@@ -22,6 +22,23 @@ export default function Home() {
   const [region, setRegion] = useState("");
   const [type, setType] = useState("");
   const [jobs, setJobs] = useState([]);
+  const [suggestions, setSuggestions] = useState([]);
+
+  useEffect(() => {
+    const trimmed = q.trim();
+    if (trimmed.length < 2) return undefined;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      suggestJobs(trimmed, { signal: controller.signal })
+        .then(setSuggestions)
+        .catch(() => {});
+    }, 200);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [q]);
+  const visibleSuggestions = q.trim().length >= 2 ? suggestions : [];
   const typeCounts = jobs.reduce((counts, job) => {
     counts[job.type] = (counts[job.type] || 0) + 1;
     return counts;
@@ -70,9 +87,14 @@ export default function Home() {
 
           <form className="searchbar" role="search" onSubmit={search}>
             <label className="sr" htmlFor="q">Search</label>
-            <input className="input" id="q" type="search" autoComplete="off"
+            <input className="input" id="q" type="search" list="home-q-suggestions" autoComplete="off"
                    placeholder="Job title, skill or organization"
                    value={q} onChange={(e) => setQ(e.target.value)} />
+            <datalist id="home-q-suggestions">
+              {visibleSuggestions.map((s) => (
+                <option key={s.slug} value={s.title}>{s.org ? `${s.title} — ${s.org}` : s.title}</option>
+              ))}
+            </datalist>
 
             <label className="sr" htmlFor="region">Region</label>
             <select className="select" id="region" value={region} onChange={(e) => setRegion(e.target.value)}>

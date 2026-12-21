@@ -18,6 +18,7 @@ from accounts.models import User
 
 from .distribution import distribute
 from .models import Application, DistributionLog, Listing, Organization, PostingType, Report, SavedJob
+from .search import REGION_COUNTRIES, search_listings, suggest_listings
 from .serializers import (ApplicationCreateSerializer, ApplicationSerializer, ListingSerializer,
                           ListingWriteSerializer, OrgSerializer, OwnerListingSerializer, ReportSerializer)
 from .tasks import (
@@ -78,13 +79,30 @@ def public_listings():
 
 def filter_listings(qs, p):
     if p.get("q"):
-        q = p["q"]
-        qs = qs.filter(Q(title__icontains=q) | Q(organization__name__icontains=q) | Q(summary__icontains=q)
-                       | Q(city__icontains=q) | Q(country__icontains=q))
+        q = p["q"].strip()
+        if q:
+            qs = qs.filter(
+                Q(title__icontains=q)
+                | Q(organization__name__icontains=q)
+                | Q(summary__icontains=q)
+                | Q(city__icontains=q)
+                | Q(country__icontains=q)
+            )
     if p.get("type"):
-        qs = qs.filter(posting_type__slug=p["type"])
+        types = [t.strip() for t in p["type"].split(",") if t.strip()]
+        if types:
+            qs = qs.filter(posting_type__slug__in=types)
     if p.get("mode"):
-        qs = qs.filter(work_mode=p["mode"])
+        modes = [m.strip() for m in p["mode"].split(",") if m.strip()]
+        if modes:
+            qs = qs.filter(work_mode__in=modes)
+    if p.get("region"):
+        region = p["region"].strip()
+        if region == "Remote-Global":
+            known_countries = [c for countries in REGION_COUNTRIES.values() for c in countries]
+            qs = qs.filter(Q(country="") | Q(country__iexact="Remote") | ~Q(country__in=known_countries))
+        elif region in REGION_COUNTRIES:
+            qs = qs.filter(country__in=REGION_COUNTRIES[region])
     if p.get("country"):
         qs = qs.filter(country__iexact=p["country"])
     if p.get("days", "").isdigit():
@@ -111,6 +129,75 @@ class JobList(generics.ListCreateAPIView):
 
     def get_serializer_class(self):
         return ListingWriteSerializer if self.request.method == "POST" else ListingSerializer
+
+    def _page_url(self, request, page_number):
+        url = request.build_absolute_uri()
+        from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
+
+        parts = urlparse(url)
+        query = parse_qs(parts.query, keep_blank_values=True)
+        query["page"] = [str(page_number)]
+        return urlunparse(parts._replace(query=urlencode(query, doseq=True)))
+
+    def list(self, request, *args, **kwargs):
+        paginator = self.paginator
+        page_size = paginator.get_page_size(request) if paginator else BigPage.page_size
+        try:
+            page_num = max(1, int(request.query_params.get("page", 1)))
+        except (TypeError, ValueError):
+            page_num = 1
+
+        es_result = search_listings(request.query_params, page=page_num, page_size=page_size)
+        if es_result is None:
+            return super().list(request, *args, **kwargs)
+
+        ids, total = es_result
+        by_id = {
+            obj.pk: obj
+            for obj in Listing.objects.filter(pk__in=ids).select_related("organization", "posting_type")
+        }
+        ordered = [by_id[pk] for pk in ids if pk in by_id]
+        serializer = ListingSerializer(ordered, many=True)
+        has_next = page_num * page_size < total
+        has_prev = page_num > 1
+        return Response(
+            {
+                "count": total,
+                "next": self._page_url(request, page_num + 1) if has_next else None,
+                "previous": self._page_url(request, page_num - 1) if has_prev else None,
+                "results": serializer.data,
+            }
+        )
+
+
+class JobSuggest(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        q = (request.query_params.get("q") or "").strip()
+        if not q:
+            return Response({"results": []})
+
+        suggestions = suggest_listings(q, limit=6)
+        if suggestions is None:
+            qs = (
+                public_listings()
+                .filter(Q(title__icontains=q) | Q(organization__name__icontains=q))
+                .order_by("-posted_at", "-created_at")[:6]
+            )
+            suggestions = [
+                {
+                    "slug": item.slug,
+                    "title": item.title,
+                    "org": item.organization.name,
+                    "location": "Remote-Global"
+                    if (not item.country or item.country == "Remote")
+                    else (f"{item.city}, {item.country}" if item.city else item.country),
+                    "type": item.posting_type.slug,
+                }
+                for item in qs
+            ]
+        return Response({"results": suggestions})
 
     def create(self, request, *args, **kwargs):
         org = request.user.organization

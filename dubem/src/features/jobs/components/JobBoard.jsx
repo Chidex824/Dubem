@@ -5,7 +5,7 @@ const TYPES = [["job", "Jobs"], ["internship", "Internships"], ["fellowship", "F
 const MODES = [["remote", "Remote"], ["hybrid", "Hybrid"], ["onsite", "Onsite"]];
 
 export default function JobBoard({ filters }) {
-  const { types, modes, shown, toggleInList, lockedType } = filters;
+  const { types, modes, shown, loading, toggleInList, lockedType } = filters;
   const saved = useSavedJobs();
 
   return (
@@ -33,10 +33,12 @@ export default function JobBoard({ filters }) {
 
       <div>
         <div className="board-head">
-          <h3>{shown.length} {shown.length === 1 ? "opportunity" : "opportunities"}</h3>
+          <h3>
+            {loading ? "Searching opportunities…" : `${shown.length} ${shown.length === 1 ? "opportunity" : "opportunities"}`}
+          </h3>
         </div>
         <div className="jobs">
-          {shown.length === 0 && (
+          {!loading && shown.length === 0 && (
             <div className="empty">
               <h4>Nothing matches these filters</h4>
               <p>Try removing a filter or searching for something broader.</p>
