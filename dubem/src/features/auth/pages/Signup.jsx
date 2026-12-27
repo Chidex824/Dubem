@@ -85,8 +85,6 @@ export default function Signup() {
                      hint="We check the website before your first listing goes live." />
             )}
 
-            <Field id="su-mail" name="email" type="email" label="Account email"
-                   value={form.email} onChange={set} autoComplete="email" required />
             {hiring && (
               <>
                 <Field id="su-company-email" name="companyEmail" type="email" label="Company email"

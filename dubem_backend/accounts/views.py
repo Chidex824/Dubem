@@ -31,8 +31,10 @@ from .models import User
 from .storage import StorageNotConfigured, get_profile_file_storage
 from .tasks import send_login_alert_email_task
 from .serializers import (
+    ChangePasswordSerializer,
     GoogleLoginSerializer,
     LoginSerializer,
+    ProfileUpdateSerializer,
     ResetConfirmSerializer,
     SignupSerializer,
     user_payload,
@@ -358,20 +360,63 @@ class LogoutView(APIView):
 class MeView(APIView):
     permission_classes = [IsAuthenticated]
 
+    FIELD_MAP = {
+        "name": "name",
+        "headline": "headline",
+        "bio": "bio",
+        "skills": "skills",
+        "experienceLevel": "experience_level",
+        "country": "country",
+        "city": "city",
+        "preferredWorkMode": "preferred_work_mode",
+        "preferredTypes": "preferred_types",
+        "availability": "availability",
+        "phone": "phone",
+        "websiteUrl": "website_url",
+        "linkedinUrl": "linkedin_url",
+        "githubUrl": "github_url",
+    }
+
     def get(self, request):
         return Response(user_payload(request.user))
 
     def patch(self, request):
-        name = (request.data.get("name") or "").strip()
-        if name:
-            request.user.name = name[:120]
-            request.user.save(update_fields=["name"])
+        serializer = ProfileUpdateSerializer(data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        update_fields = []
+        for api_field, model_field in self.FIELD_MAP.items():
+            if api_field in serializer.validated_data:
+                value = serializer.validated_data[api_field]
+                if isinstance(value, str):
+                    value = value.strip()
+                setattr(request.user, model_field, value)
+                update_fields.append(model_field)
+        if update_fields:
+            request.user.save(update_fields=update_fields)
         return Response(user_payload(request.user))
 
     def delete(self, request):
         """Delete personal data on request (PRD section 9)."""
         request.user.delete()
         return Response(status=204)
+
+
+class ChangePasswordView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        serializer = ChangePasswordSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = request.user
+        if user.has_usable_password() and not user.check_password(serializer.validated_data["currentPassword"]):
+            return Response({"currentPassword": ["Current password is incorrect."]}, status=400)
+        try:
+            password_validation.validate_password(serializer.validated_data["newPassword"], user)
+        except DjangoValidationError as exc:
+            return Response({"newPassword": list(exc.messages)}, status=400)
+        user.set_password(serializer.validated_data["newPassword"])
+        user.save(update_fields=["password"])
+        return Response({"detail": "Password updated."})
 
 
 class PasswordResetView(APIView):

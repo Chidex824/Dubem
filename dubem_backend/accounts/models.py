@@ -27,12 +27,38 @@ class UserManager(BaseUserManager):
 class User(AbstractBaseUser, PermissionsMixin):
     SEEKER, ORG = "seeker", "org"
     ACCOUNT_TYPES = [(SEEKER, "Seeker"), (ORG, "Organization")]
+    EXPERIENCE_LEVELS = [
+        ("entry", "Student / Entry-level"),
+        ("mid", "Mid-level"),
+        ("senior", "Senior"),
+        ("lead", "Lead"),
+    ]
+    AVAILABILITY_CHOICES = [
+        ("actively_looking", "Actively looking"),
+        ("open_to_offers", "Open to offers"),
+        ("not_looking", "Not looking"),
+    ]
 
     email = models.EmailField(unique=True)
     name = models.CharField(max_length=120)
     account_type = models.CharField(max_length=10, choices=ACCOUNT_TYPES, default=SEEKER)
     email_verified = models.BooleanField(default=False)
     email_verified_at = models.DateTimeField(null=True, blank=True)
+    headline = models.CharField(max_length=140, blank=True)
+    bio = models.TextField(max_length=1000, blank=True)
+    skills = models.JSONField(default=list, blank=True)
+    experience_level = models.CharField(max_length=20, choices=EXPERIENCE_LEVELS, blank=True)
+    country = models.CharField(max_length=100, blank=True)
+    city = models.CharField(max_length=100, blank=True)
+    preferred_work_mode = models.CharField(max_length=20, blank=True)
+    preferred_types = models.JSONField(default=list, blank=True)
+    availability = models.CharField(
+        max_length=20, choices=AVAILABILITY_CHOICES, default="actively_looking", blank=True,
+    )
+    phone = models.CharField(max_length=40, blank=True)
+    website_url = models.URLField(blank=True)
+    linkedin_url = models.URLField(blank=True)
+    github_url = models.URLField(blank=True)
     profile_cv_key = models.CharField(max_length=255, blank=True)
     profile_cv_filename = models.CharField(max_length=255, blank=True)
     profile_cv_uploaded_at = models.DateTimeField(null=True, blank=True)

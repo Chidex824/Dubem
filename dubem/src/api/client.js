@@ -113,6 +113,7 @@ export const updateMe = (data) => request("/auth/me/", { method: "PATCH", body: 
 export const resendVerification = (email) => request("/auth/resend/", { method: "POST", body: { email }, auth: false });
 export const requestPasswordReset = (email) => request("/auth/password-reset/", { method: "POST", body: { email }, auth: false });
 export const resetPassword = (token, password) => request("/auth/password-reset/confirm/", { method: "POST", body: { token, password }, auth: false });
+export const changePassword = (currentPassword, newPassword) => request("/auth/password-change/", { method: "POST", body: { currentPassword, newPassword } });
 export const deleteAccount = () => request("/auth/me/", { method: "DELETE" }).then(() => setToken(null));
 export const profileCv = () => request("/auth/profile-cv/");
 export const uploadProfileCv = (file) => {

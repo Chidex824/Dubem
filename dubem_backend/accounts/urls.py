@@ -13,4 +13,5 @@ urlpatterns = [
     path("profile-cv/file/", views.ProfileCVFileView.as_view()),
     path("password-reset/", views.PasswordResetView.as_view()),
     path("password-reset/confirm/", views.PasswordResetConfirmView.as_view()),
+    path("password-change/", views.ChangePasswordView.as_view()),
 ]
