@@ -72,7 +72,8 @@ export default function SiteHeader() {
                 </div>
               )}
             </div>
-            <a href="/#how-it-works">How it works</a>
+            <NavLink to="/for-organizations">For employers</NavLink>
+            <NavLink to="/how-it-works">How it works</NavLink>
           </nav>
         )}
 
@@ -145,7 +146,8 @@ export default function SiteHeader() {
             {JOB_LINKS.map(([to, label]) => (
               <NavLink key={to} to={to}>{label}<Icon name="chev" small /></NavLink>
             ))}
-            <a href="/#how-it-works">How it works<Icon name="chev" small /></a>
+            <NavLink to="/for-organizations">For employers<Icon name="chev" small /></NavLink>
+            <NavLink to="/how-it-works">How it works<Icon name="chev" small /></NavLink>
           </div>
         )}
         <div className="ms-acct">

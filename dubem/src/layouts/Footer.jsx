@@ -25,13 +25,14 @@ export default function Footer() {
           <div className="footer-column">
             <h2>For organizations</h2>
             <ul>
-              <li><Link to="/for-organizations">How it works</Link></li>
+              <li><Link to="/for-organizations">For employers</Link></li>
               <li><Link to="/post">Post an opportunity</Link></li>
             </ul>
           </div>
           <div className="footer-column">
             <h2>Dubem</h2>
             <ul>
+              <li><Link to="/how-it-works">How it works</Link></li>
               <li><Link to="/about">About</Link></li>
               <li><Link to="/contact">Contact</Link></li>
               <li>
