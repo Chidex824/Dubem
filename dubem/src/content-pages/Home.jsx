@@ -8,11 +8,22 @@ import Icon from "../components/Icon.jsx";
 import { useAuth } from "../auth/AuthContext.jsx";
 
 const REGIONS = ["Africa", "Remote-Global", "Europe", "North America", "Asia"];
-const OPPORTUNITY_TYPES = [
-  { label: "Jobs", type: "job", to: "/jobs", icon: "list" },
-  { label: "Internships", type: "internship", to: "/internships", icon: "user" },
-  { label: "Fellowships", type: "fellowship", to: "/fellowships", icon: "shield" },
-  { label: "Other opportunities", type: "volunteer", to: "/opportunities?type=volunteer", icon: "send" },
+const CATEGORY_CARDS = [
+  { label: "Software and IT", query: "Software", icon: "list" },
+  { label: "Sales and marketing", query: "Sales", icon: "send" },
+  { label: "Finance and accounting", query: "Finance", icon: "shield" },
+  { label: "Education and training", query: "Education", icon: "user" },
+  { label: "Engineering", query: "Engineer", icon: "list" },
+  { label: "Customer service", query: "Support", icon: "user" },
+  { label: "Health and care", query: "Health", icon: "shield" },
+  { label: "Operations & project", query: "Operations", icon: "send" },
+];
+const TYPE_FILTERS = [
+  { value: "", label: "All" },
+  { value: "job", label: "Jobs" },
+  { value: "internship", label: "Internships" },
+  { value: "fellowship", label: "Fellowships" },
+  { value: "volunteer", label: "Other opportunities" },
 ];
 
 export default function Home() {
@@ -23,10 +34,10 @@ export default function Home() {
   const [region, setRegion] = useState("");
   const [type, setType] = useState("");
   const [jobs, setJobs] = useState([]);
-  const typeCounts = jobs.reduce((counts, job) => {
-    counts[job.type] = (counts[job.type] || 0) + 1;
-    return counts;
-  }, {});
+  const [activeTypeTab, setActiveTypeTab] = useState("");
+  const categoryCount = (keyword) =>
+    jobs.filter((job) => `${job.title} ${job.summary || ""}`.toLowerCase().includes(keyword.toLowerCase())).length;
+  const filteredHomeJobs = activeTypeTab ? jobs.filter((job) => job.type === activeTypeTab) : jobs;
   const locations = jobs.reduce((counts, job) => {
     const name = job.city && job.country && job.country !== "Remote"
       ? `${job.city}, ${job.country}`
@@ -96,62 +107,69 @@ export default function Home() {
       <section className="home-trust" aria-label="Why use Dubem">
         <article>
           <span className="home-icon"><Icon name="shield" /></span>
-          <div><h2>Verified organizations</h2><p>Listings are reviewed before they go live.</p></div>
+          <div><h2>Verified employers</h2><p>Organizations are checked before they can post.</p></div>
         </article>
         <article>
           <span className="home-icon"><Icon name="bell" /></span>
-          <div><h2>Alerts that find you</h2><p>Save a search and hear about new matches.</p></div>
+          <div><h2>Alerts that find you</h2><p>Save a search and get new matches by email.</p></div>
         </article>
         <article>
           <span className="home-icon"><Icon name="send" /></span>
-          <div><h2>Apply your way</h2><p>Apply on Dubem or through the employer.</p></div>
+          <div><h2>Apply your way</h2><p>Upload your CV once and apply in the app, or on the employer site.</p></div>
         </article>
       </section>
 
-      <section className="home-section home-categories" aria-labelledby="home-categories-title">
+      <section id="categories" className="home-section" aria-labelledby="home-categories-title">
         <div className="home-section-heading">
-          <p className="home-eyebrow">Explore opportunities</p>
-          <h2 id="home-categories-title">Find your next step</h2>
-          <p>Browse verified openings by opportunity type.</p>
+          <p className="home-eyebrow">Our categories</p>
+          <h2 id="home-categories-title">Browse by category</h2>
+          <p>Explore verified openings across industries.</p>
         </div>
         <div className="home-category-grid">
-          {OPPORTUNITY_TYPES.map(({ label, type: opportunityType, to, icon }) => (
-            <Link className="home-category-card" key={label} to={to}>
-              <span className="home-icon"><Icon name={icon} /></span>
-              <span><b>{label}</b><small>{typeCounts[opportunityType] || 0} available</small></span>
-              <Icon name="chev" small />
-            </Link>
-          ))}
-          <Link className="home-category-card" to="/courses">
-            <span className="home-icon"><Icon name="upload" /></span>
-            <span><b>Courses &amp; skills</b><small>Explore learning resources</small></span>
-            <Icon name="chev" small />
-          </Link>
+          {CATEGORY_CARDS.map(({ label, query, icon }) => {
+            const count = categoryCount(query);
+            return (
+              <Link className="home-category-card" key={label} to={`/opportunities?q=${encodeURIComponent(query)}`}>
+                <span className="home-icon"><Icon name={icon} /></span>
+                <span>
+                  <b>{label}</b>
+                  <small>{count} {count === 1 ? "opening" : "openings"} available</small>
+                </span>
+                <Icon name="chev" small />
+              </Link>
+            );
+          })}
         </div>
       </section>
 
-      <section className="home-opportunities" aria-labelledby="home-opportunities-title">
+      <section id="jobs" className="home-opportunities" aria-labelledby="home-opportunities-title">
         <div className="home-section">
           <div className="home-section-heading">
-            <p className="home-eyebrow">Freshly reviewed</p>
-            <h2 id="home-opportunities-title">Latest opportunities</h2>
-            <p>New openings from verified organizations.</p>
+            <p className="home-eyebrow">Latest opportunities</p>
+            <h2 id="home-opportunities-title">Find your next opportunity</h2>
+            <p>New listings from verified organizations.</p>
           </div>
-          <nav className="home-type-links" aria-label="Filter opportunities by type">
-            <Link to="/opportunities">All</Link>
-            <Link to="/jobs">Jobs</Link>
-            <Link to="/internships">Internships</Link>
-            <Link to="/fellowships">Fellowships</Link>
-          </nav>
-          {jobs.length ? (
+          <div className="home-type-pills" role="group" aria-label="Filter latest opportunities by type">
+            {TYPE_FILTERS.map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                aria-pressed={activeTypeTab === item.value}
+                onClick={() => setActiveTypeTab(item.value)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          {filteredHomeJobs.length ? (
             <div className="home-job-grid">
-              {jobs.slice(0, 6).map((job) => (
+              {filteredHomeJobs.slice(0, 6).map((job) => (
                 <JobCard key={job.slug} job={job} saved={saved.slugs.includes(job.slug)}
                   onToggleSave={saved.toggle} saveError={saved.error} />
               ))}
             </div>
           ) : (
-            <p className="home-empty">No opportunities are available right now. Check back soon.</p>
+            <p className="home-empty">No opportunities match this category right now. Check back soon.</p>
           )}
           <Link className="btn btn-ghost home-browse-button" to="/opportunities">Browse all opportunities</Link>
         </div>
@@ -164,23 +182,23 @@ export default function Home() {
             <p>Save a search and get an email when new listings match it.</p>
           </div>
           <Link className="btn btn-primary" to={role === "seeker" ? "/account/alerts" : "/signup"}>
-            <Icon name="bell" small />Create an alert
+            <Icon name="bell" small />Create alert
           </Link>
         </section>
       )}
 
       <section id="how-it-works" className="home-section home-how" aria-labelledby="home-how-title">
         <div className="home-section-heading">
-          <p className="home-eyebrow">Simple and straightforward</p>
+          <p className="home-eyebrow">Process</p>
           <h2 id="home-how-title">How it works</h2>
-          <p>From creating an account to finding your next opportunity.</p>
+          <p>From sign-up to applying in four steps.</p>
         </div>
         <div className="home-steps">
           {[
-            ["01", "Create an account", "Set up your seeker profile and upload your CV."],
-            ["02", "Search and explore", "Browse openings by role, type, or location."],
-            ["03", "Apply", "Follow the application instructions on each listing."],
-            ["04", "Get alerts", "Save searches to hear when new matches arrive."],
+            ["01", "Create an account", "Verify your email and upload your CV once."],
+            ["02", "Search and filter", "By keyword, city, country or remote."],
+            ["03", "Apply", "In the app, or on the employer site."],
+            ["04", "Get alerts", "Save a search to hear about new matches."],
           ].map(([number, title, description]) => (
             <article className="home-step" key={number}>
               <span className="home-step-number">{number}</span>
@@ -190,15 +208,16 @@ export default function Home() {
             </article>
           ))}
         </div>
+        <Link className="btn btn-ghost home-browse-button" to="/how-it-works">See how Dubem works</Link>
       </section>
 
       {popularLocations.length > 0 && (
         <section className="home-locations" aria-labelledby="home-locations-title">
           <div className="home-section">
             <div className="home-section-heading">
-              <p className="home-eyebrow">Find something nearby</p>
+              <p className="home-eyebrow">Location</p>
               <h2 id="home-locations-title">Browse by location</h2>
-              <p>Explore places with current openings.</p>
+              <p>Find openings near you, or work from anywhere.</p>
             </div>
             <div className="home-location-grid">
               {popularLocations.map(([name, count]) => (
@@ -208,7 +227,7 @@ export default function Home() {
                   to={`/opportunities?q=${encodeURIComponent(name.split(",")[0])}`}
                 >
                   <span className="home-icon"><Icon name="pin" /></span>
-                  <span><b>{name}</b><small>{count} {count === 1 ? "opening" : "openings"}</small></span>
+                  <span><b>{name}</b><small>{count} {count === 1 ? "job" : "jobs"}</small></span>
                   <Icon name="chev" small />
                 </Link>
               ))}
@@ -217,13 +236,13 @@ export default function Home() {
         </section>
       )}
 
-      <section className="home-hiring-cta">
-        <p className="home-eyebrow">For organizations</p>
-        <h2>Hiring? Find your next great candidate on Dubem.</h2>
-        <p>Create an organization account and share your opportunity with job seekers.</p>
+      <section id="employers" className="home-hiring-cta">
+        <p className="home-eyebrow">For employers</p>
+        <h2>Hiring? Post a job on Dubem.</h2>
+        <p>Create an organization account, get verified, and reach candidates on the web and on our WhatsApp channel.</p>
         <div>
-          <Link className="btn btn-white" to="/signup">Post an opportunity</Link>
-          <Link className="btn btn-outline-white" to="/opportunities">See featured listings</Link>
+          <Link className="btn btn-white" to={role === "org" ? "/post" : "/for-organizations"}>Post a job</Link>
+          <Link className="btn btn-outline-white" to="/for-organizations#listings">See featured listings</Link>
         </div>
       </section>
     </>

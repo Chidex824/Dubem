@@ -23,13 +23,16 @@ export default function JobCard({ job, saved = false, onToggleSave, saveError = 
         </div>
       </div>
       <div className="job-side">
-        <button className="save" type="button" aria-label={saved ? "Remove saved job" : "Save job"}
-          aria-pressed={saved} onClick={() => onToggleSave?.(job.slug)}>
-          <Icon name="bookmark" />
-        </button>
-        {saveError && <span className="note" role="status">{saveError}</span>}
         <span className="pay">{job.pay}</span>
         <span className="when">{job.when || "Recently"}</span>
+        <div className="job-card-actions">
+          <Link className="btn btn-primary btn-sm" to={`/jobs/${job.slug}`}>Apply now</Link>
+          <button className="save" type="button" aria-label={saved ? "Remove saved job" : "Save job"}
+            aria-pressed={saved} onClick={() => onToggleSave?.(job.slug)}>
+            <Icon name="bookmark" />
+          </button>
+        </div>
+        {saveError && <span className="note" role="status">{saveError}</span>}
       </div>
     </article>
   );

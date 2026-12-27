@@ -1,14 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "../../../navigation/router-compat.jsx";
 import { getJobs } from "../../../api/Jobs.js";
 
 export default function useJobFilters(type) {
   const [params, setParams] = useSearchParams();
-  const [shown, setShown] = useState([]);
+  const [rawJobs, setRawJobs] = useState([]);
   const [loadedKey, setLoadedKey] = useState(null);
 
   const q = params.get("q") || "";
   const region = params.get("region") || "";
+  const days = params.get("days") || "";
+  const sort = params.get("sort") || "newest";
   const typeParam = params.get("type") || "";
   const modeParam = params.get("mode") || "";
   const list = (raw) => (raw ? raw.split(",").filter(Boolean) : []);
@@ -18,7 +20,7 @@ export default function useJobFilters(type) {
   const modesKey = modes.join(",");
 
   const [debouncedQ, setDebouncedQ] = useState(q);
-  const filterKey = `${debouncedQ}|${region}|${typesKey}|${modesKey}`;
+  const filterKey = `${debouncedQ}|${region}|${typesKey}|${modesKey}|${days}`;
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedQ(q), 250);
@@ -34,18 +36,19 @@ export default function useJobFilters(type) {
         region,
         type: typesKey,
         mode: modesKey,
+        days,
       },
       { signal: controller.signal },
     )
       .then((data) => {
         if (active) {
-          setShown(data);
+          setRawJobs(data);
           setLoadedKey(filterKey);
         }
       })
       .catch((err) => {
         if (active && err.name !== "AbortError") {
-          setShown([]);
+          setRawJobs([]);
           setLoadedKey(filterKey);
         }
       });
@@ -53,9 +56,16 @@ export default function useJobFilters(type) {
       active = false;
       controller.abort();
     };
-  }, [debouncedQ, region, typesKey, modesKey, filterKey]);
+  }, [debouncedQ, region, typesKey, modesKey, days, filterKey]);
 
   const loading = loadedKey !== filterKey;
+
+  const shown = useMemo(() => {
+    if (sort === "title") {
+      return [...rawJobs].sort((a, b) => (a.title || "").localeCompare(b.title || ""));
+    }
+    return rawJobs;
+  }, [rawJobs, sort]);
 
   function setParam(key, value) {
     const next = new URLSearchParams(params);
@@ -69,5 +79,23 @@ export default function useJobFilters(type) {
     setParam(key, updated.join(","));
   }
 
-  return { q, region, types, modes, shown, loading, setParam, toggleInList, lockedType: !!type };
+  function clearAll() {
+    const next = new URLSearchParams();
+    setParams(next, { replace: true });
+  }
+
+  return {
+    q,
+    region,
+    days,
+    sort,
+    types,
+    modes,
+    shown,
+    loading,
+    setParam,
+    toggleInList,
+    clearAll,
+    lockedType: !!type,
+  };
 }
