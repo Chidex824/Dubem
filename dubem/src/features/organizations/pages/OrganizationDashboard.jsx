@@ -3,6 +3,12 @@ import countryToCurrency from "country-to-currency";
 import Icon from "../../../components/Icon.jsx";
 import Field from "../../../components/Field.jsx";
 import { useAuth } from "../../../auth/AuthContext.jsx";
+import { Link } from "../../../navigation/router-compat.jsx";
+import {
+  FREE_STARTER_LIMIT,
+  currencyForEmployerCountry,
+  formatPlanPrice,
+} from "../pricing.js";
 import {
   applications,
   downloadApplicationFile,
@@ -176,6 +182,10 @@ export default function Post() {
     }
   }
 
+  const employerCurrency = currencyForEmployerCountry(user?.organization?.country);
+  const freeLeft = Math.max(0, FREE_STARTER_LIMIT - listings.length);
+  const [dismissedUpgradePrompt, setDismissedUpgradePrompt] = useState(false);
+
   if (submitted) {
     return (
       <section className="panel pad">
@@ -185,8 +195,31 @@ export default function Post() {
           <p style={{ marginTop: 6 }}>
             <b>{form.title || "Your listing"}</b> is in the moderation queue. We have emailed a receipt and will email you when it is approved.
           </p>
+          {!dismissedUpgradePrompt && (
+            <div className="banner banner-info" style={{ marginTop: 16 }}>
+              <Icon name="shield" />
+              <div>
+                <strong>Want more applicants?</strong>
+                <p style={{ marginTop: 4 }}>
+                  Feature this job for {formatPlanPrice(15000, employerCurrency)} and it stays at the top of its category for 7 days.
+                </p>
+                <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+                  <Link className="btn btn-primary btn-sm" to="/organization/profile#billing">
+                    Feature this job
+                  </Link>
+                  <button
+                    type="button"
+                    className="btn btn-quiet btn-sm"
+                    onClick={() => setDismissedUpgradePrompt(true)}
+                  >
+                    Maybe later
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
           <button className="btn btn-ghost" style={{ marginTop: 16 }}
-                  onClick={() => { setForm(blankListingForm(user?.organization?.country)); setSubmitted(false); setError(""); }}>
+                  onClick={() => { setForm(blankListingForm(user?.organization?.country)); setSubmitted(false); setDismissedUpgradePrompt(false); setError(""); }}>
             Post another
           </button>
         </div>
@@ -196,6 +229,34 @@ export default function Post() {
 
   return (
     <section className="panel pad">
+      {!user?.organization?.verified ? (
+        <div className="plan-banner">
+          <div>
+            <strong>We are verifying your company</strong>
+            <span>Your listing goes live as soon as your organization is approved.</span>
+          </div>
+          <Link className="btn btn-ghost btn-sm" to="/organization/profile">View status</Link>
+        </div>
+      ) : freeLeft > 0 ? (
+        <div className="plan-banner">
+          <div>
+            <strong>You are on the Free plan — {freeLeft} of {FREE_STARTER_LIMIT} free listings left</strong>
+            <span>Standard listings are {formatPlanPrice(5000, employerCurrency)} after your starter listings.</span>
+          </div>
+          <Link className="btn btn-ghost btn-sm" to="/organization/profile#billing">See plans</Link>
+        </div>
+      ) : (
+        <div className="plan-banner">
+          <div>
+            <strong>You have used your {FREE_STARTER_LIMIT} free listings</strong>
+            <span>
+              Post more for {formatPlanPrice(5000, employerCurrency)} each, or save with a 5-listing bundle ({formatPlanPrice(20000, employerCurrency)}).
+            </span>
+          </div>
+          <Link className="btn btn-primary btn-sm" to="/organization/profile#billing">View bundles</Link>
+        </div>
+      )}
+
       <div className="post">
         <div>
           <h2>Post an opportunity</h2>
