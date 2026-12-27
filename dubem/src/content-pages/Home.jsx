@@ -35,6 +35,7 @@ export default function Home() {
   const [type, setType] = useState("");
   const [jobs, setJobs] = useState([]);
   const [activeTypeTab, setActiveTypeTab] = useState("");
+  const [alertEmail, setAlertEmail] = useState("");
   const categoryCount = (keyword) =>
     jobs.filter((job) => `${job.title} ${job.summary || ""}`.toLowerCase().includes(keyword.toLowerCase())).length;
   const filteredHomeJobs = activeTypeTab ? jobs.filter((job) => job.type === activeTypeTab) : jobs;
@@ -133,9 +134,8 @@ export default function Home() {
                 <span className="home-icon"><Icon name={icon} /></span>
                 <span>
                   <b>{label}</b>
-                  <small>{count} {count === 1 ? "opening" : "openings"} available</small>
+                  <small>{count} {count === 1 ? "job" : "jobs"} available</small>
                 </span>
-                <Icon name="chev" small />
               </Link>
             );
           })}
@@ -164,7 +164,7 @@ export default function Home() {
           {filteredHomeJobs.length ? (
             <div className="home-job-grid">
               {filteredHomeJobs.slice(0, 6).map((job) => (
-                <JobCard key={job.slug} job={job} saved={saved.slugs.includes(job.slug)}
+                <JobCard key={job.slug} job={job} variant="grid" saved={saved.slugs.includes(job.slug)}
                   onToggleSave={saved.toggle} saveError={saved.error} />
               ))}
             </div>
@@ -181,9 +181,31 @@ export default function Home() {
             <h2>Never miss a match</h2>
             <p>Save a search and get an email when new listings match it.</p>
           </div>
-          <Link className="btn btn-primary" to={role === "seeker" ? "/account/alerts" : "/signup"}>
-            <Icon name="bell" small />Create alert
-          </Link>
+          <form
+            className="home-alert-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (role === "seeker") {
+                navigate("/account/alerts");
+              } else {
+                const emailParam = alertEmail.trim() ? `?email=${encodeURIComponent(alertEmail.trim())}` : "";
+                navigate(`/signup${emailParam}`);
+              }
+            }}
+          >
+            <label className="sr" htmlFor="home-alert-email">Email address</label>
+            <input
+              id="home-alert-email"
+              className="input"
+              type="email"
+              placeholder="Your email address"
+              value={alertEmail}
+              onChange={(e) => setAlertEmail(e.target.value)}
+            />
+            <button className="btn btn-primary" type="submit">
+              <Icon name="bell" small />Create alert
+            </button>
+          </form>
         </section>
       )}
 
@@ -228,7 +250,6 @@ export default function Home() {
                 >
                   <span className="home-icon"><Icon name="pin" /></span>
                   <span><b>{name}</b><small>{count} {count === 1 ? "job" : "jobs"}</small></span>
-                  <Icon name="chev" small />
                 </Link>
               ))}
             </div>
